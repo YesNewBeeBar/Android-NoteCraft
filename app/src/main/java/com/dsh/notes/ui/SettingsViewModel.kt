@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
@@ -87,6 +88,9 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setLiveAsrProvider(value: String) =
         viewModelScope.launch { container.settings.setLiveAsrProvider(value) }
+
+    fun setAutoCheckUpdate(value: Boolean) =
+        viewModelScope.launch { container.settings.setAutoCheckUpdate(value) }
 
     // ---------------------------------------------------------------- 本地朗读模型
 
@@ -245,6 +249,11 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     /** 当前版本号，显示在「检查更新」那一行 */
     val currentVersion: String = com.dsh.notes.BuildConfig.VERSION_NAME
+
+    /** 有没有待安装的新版本，用来在「关于 NoteCraft」上点红点 */
+    val updateAvailable: StateFlow<Boolean> = container.updater.state
+        .map { it is com.dsh.notes.update.UpdateState.Available }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /**
      * 手动检查更新。先清掉「稍后」记录 ——

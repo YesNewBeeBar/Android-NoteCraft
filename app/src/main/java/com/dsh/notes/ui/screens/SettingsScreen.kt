@@ -44,6 +44,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,6 +58,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -125,7 +128,8 @@ fun SettingsScreen(
     onToggleTheme: () -> Unit,
     /** 从录音页被拦下时带过来的区块（deepseek / asr）；平时是空串 */
     focusArea: String = "",
-    onOpenPrompts: () -> Unit
+    onOpenPrompts: () -> Unit,
+    onOpenAbout: () -> Unit = {}
 ) {
     val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -140,6 +144,7 @@ fun SettingsScreen(
     val modelProgress by viewModel.ttsModelProgress.collectAsStateWithLifecycle()
     var showMeteredConfirm by remember { mutableStateOf(false) }
     var showPricing by remember { mutableStateOf(false) }
+    val updateAvailable by viewModel.updateAvailable.collectAsStateWithLifecycle()
 
     // ---- 悬浮球 ----
     // 权限在系统设置里授予，用户回来时必须重新读一次，所以挂在 resume 上
@@ -1087,24 +1092,9 @@ fun SettingsScreen(
             // ================= 关于 =================
             SettingsSection(
                 icon = Icons.Default.Info,
-                title = "关于与自检",
-                subtitle = "排查用"
+                title = "关于",
+                subtitle = ""
             ) {
-                // 版本 + 安装时间：用来确认"我装的到底是哪一版"
-                val installedAt = remember(context) {
-                    runCatching {
-                        val info = context.packageManager.getPackageInfo(context.packageName, 0)
-                        java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault())
-                            .format(java.util.Date(info.lastUpdateTime))
-                    }.getOrDefault("未知")
-                }
-                Text(
-                    text = "版本 ${com.dsh.notes.BuildConfig.VERSION_NAME}" +
-                        "（${com.dsh.notes.BuildConfig.VERSION_CODE}）· 安装于 $installedAt",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = { showPricing = true },
                     modifier = Modifier.fillMaxWidth()
@@ -1117,25 +1107,37 @@ fun SettingsScreen(
                     Spacer(Modifier.size(6.dp))
                     Text("价格预估")
                 }
-                Text(
-                    text = buildString {
-                        appendLine("· 转写与整理都走 HTTP 接口，音频和文字会发送给你配置的服务商。")
-                        appendLine("· API Key 用 Android Keystore 加密后存在本机，不参与云备份。")
-                        appendLine("· 录音文件存在 App 私有目录，卸载 App 会一起删掉，重要录音请先导出。")
-                        append("· 转写引擎当前选择：${settings.asrEngine.label}")
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = viewModel::selfTestCrypto) {
-                    Text("运行密钥存储自检")
-                }
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(onClick = viewModel::checkUpdate) {
-                    Icon(Icons.Default.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text("检查更新（当前 v${viewModel.currentVersion}）")
+
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onOpenAbout,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            Icons.Default.Info,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text("关于 NoteCraft")
+                    }
+                    if (updateAvailable) {
+                        // 有新版本时在按钮右上角挂一个红色 NEW
+                        Surface(
+                            color = MaterialTheme.colorScheme.error,
+                            shape = RoundedCornerShape(9.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .offset(x = 6.dp, y = (-6).dp)
+                        ) {
+                            Text(
+                                text = "NEW",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onError,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
                 }
             }
 

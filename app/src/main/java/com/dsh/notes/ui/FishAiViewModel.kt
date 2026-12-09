@@ -139,6 +139,23 @@ class FishAiViewModel(private val container: AppContainer) : ViewModel() {
         _error.value = null
     }
 
+    /**
+     * 从某条笔记进来时用：开一段干净的新对话，再挂上这条笔记作参考。
+     *
+     * 和 newSession() 的区别是参考范围要保留 —— 分两步做的话，
+     * 中间会被 newSession 里「清空参考」那步覆盖掉。
+     */
+    fun startFreshWith(value: FishReference) {
+        if (_sending.value) return
+        viewModelScope.launch {
+            sessionId = chatDao.insertSession(ChatSession())
+            _messages.value = emptyList()
+            _streaming.value = null
+            _error.value = null
+            _reference.value = value
+        }
+    }
+
     /** 开一段新对话；旧对话留在库里，可以从历史里翻回来 */
     fun newSession() {
         if (_sending.value) return

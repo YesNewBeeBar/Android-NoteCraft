@@ -210,6 +210,9 @@ data class AppSettings(
     /** 实时上屏用哪套识别接口：follow = 跟随音频转写配置，deepseek = DeepSeek 接口 */
     val liveAsrProvider: String = LIVE_ASR_FOLLOW,
 
+    /** 启动和回到前台时自动查更新 */
+    val autoCheckUpdate: Boolean = true,
+
     // ---------- 大肥鱼（AI 问答）----------
     /** 助手名字，默认「大肥鱼」 */
     val fishName: String = "大肥鱼",
@@ -303,6 +306,7 @@ class SettingsStore(private val context: Context) {
         val ttsEngine = stringPreferencesKey("tts_engine")
         val ttsProvider = stringPreferencesKey("tts_provider")
         val liveAsrProvider = stringPreferencesKey("live_asr_provider")
+        val autoCheckUpdate = booleanPreferencesKey("auto_check_update")
         val ttsBaseUrl = stringPreferencesKey("tts_base_url")
         val ttsApiKey = stringPreferencesKey("tts_api_key")
         val ttsModel = stringPreferencesKey("tts_model")
@@ -367,6 +371,7 @@ class SettingsStore(private val context: Context) {
             ttsVoice = prefs[Keys.ttsVoice] ?: DEFAULT_TTS_VOICE,
             ttsProvider = prefs[Keys.ttsProvider] ?: TTS_PROVIDER_DEEPSEEK,
             liveAsrProvider = prefs[Keys.liveAsrProvider] ?: LIVE_ASR_FOLLOW,
+            autoCheckUpdate = prefs[Keys.autoCheckUpdate] ?: true,
             ttsLocalModel = prefs[Keys.ttsLocalModel] ?: "",
             fishName = prefs[Keys.fishName]?.takeIf { it.isNotBlank() } ?: "大肥鱼",
             fishBaseUrl = prefs[Keys.fishBaseUrl] ?: "",
@@ -456,6 +461,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setTtsLocalModel(value: String) = put(Keys.ttsLocalModel, value)
     suspend fun setTtsProvider(value: String) = put(Keys.ttsProvider, value)
     suspend fun setLiveAsrProvider(value: String) = put(Keys.liveAsrProvider, value)
+    suspend fun setAutoCheckUpdate(value: Boolean) = put(Keys.autoCheckUpdate, value)
 
     suspend fun setFishName(value: String) = put(Keys.fishName, value.trim().ifBlank { "大肥鱼" })
 

@@ -332,7 +332,8 @@ fun NoteDetailScreen(
             // 整篇提问：把这条笔记当成参考，起一个半屏问答
             SmallFloatingActionButton(
                 onClick = {
-                    fishViewModel.setReference(FishReference(noteIds = setOf(noteId)))
+                    // 从这条笔记进来的对话是独立的：不继承上一次的上下文
+                    fishViewModel.startFreshWith(FishReference(noteIds = setOf(noteId)))
                     showFishSheet = true
                 },
                 containerColor = MaterialTheme.colorScheme.primary,

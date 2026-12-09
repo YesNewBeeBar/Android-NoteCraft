@@ -52,6 +52,8 @@ class MainViewModel(private val container: AppContainer) : ViewModel() {
      */
     fun checkForUpdate(manual: Boolean) {
         viewModelScope.launch {
+            // 自动检查尊重开关；手动点的不受限制
+            if (!manual && !container.settings.current().autoCheckUpdate) return@launch
             container.updater.check(manual)?.let { _toast.value = it }
         }
     }

@@ -92,6 +92,7 @@ import com.dsh.notes.ui.components.rememberLiquidGlassBrush
 import com.dsh.notes.ui.screens.FishAiScreen
 import com.dsh.notes.ui.screens.NoteDetailScreen
 import com.dsh.notes.ui.screens.NotesScreen
+import com.dsh.notes.ui.screens.AboutScreen
 import com.dsh.notes.ui.screens.PromptSettingsScreen
 import com.dsh.notes.ui.screens.RecordingScreen
 import com.dsh.notes.ui.screens.SettingsScreen
@@ -100,6 +101,9 @@ import com.dsh.notes.util.WebLinks
 
 /** 提示词页不在底部导航里，从设置页右上角进入 */
 private const val ROUTE_PROMPTS = "prompts"
+
+/** 关于页；从设置页进入，独立整页 */
+private const val ROUTE_ABOUT = "about"
 
 private enum class Destination(
     val route: String,
@@ -323,13 +327,21 @@ fun NoteCraftApp(
                             themeMode = settings.themeMode,
                             onToggleTheme = onToggleTheme,
                             focusArea = entry.arguments?.getString("focus").orEmpty(),
-                            onOpenPrompts = { navController.navigate(ROUTE_PROMPTS) }
+                            onOpenPrompts = { navController.navigate(ROUTE_PROMPTS) },
+                            onOpenAbout = { navController.navigate(ROUTE_ABOUT) }
                         )
                     }
 
                     composable(ROUTE_PROMPTS) {
                         PromptSettingsScreen(
                             viewModelFactory = viewModelFactory,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(ROUTE_ABOUT) {
+                        AboutScreen(
+                            viewModel = viewModel(factory = viewModelFactory),
                             onBack = { navController.popBackStack() }
                         )
                     }
