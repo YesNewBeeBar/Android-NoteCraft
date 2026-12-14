@@ -47,7 +47,7 @@ class OpenAiCompatibleAsr(private val client: OkHttpClient) {
     ): AsrResult = withContext(Dispatchers.IO) {
         if (!file.exists()) throw AiException("音频文件不存在：${file.absolutePath}")
         if (apiKey.isBlank()) {
-            throw AiException("还没填云转写的 API Key", hint = "去「设置 → 音频转写」里填写")
+            throw AiException("还没填云转写的 API Key", hint = "去「设置 → 服务配置 → 音频转写」里填写")
         }
         if (model.isBlank()) {
             throw AiException(

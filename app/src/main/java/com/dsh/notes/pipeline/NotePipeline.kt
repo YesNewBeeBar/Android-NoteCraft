@@ -361,7 +361,7 @@ class NotePipeline(
         if (!transcriber.isAvailable) {
             throw AiException(
                 "这台设备没有可用的系统语音识别服务",
-                hint = "请改用云端转写（设置 → 音频转写）"
+                hint = "请改用云端转写（设置 → 服务配置 → 音频转写）"
             )
         }
         onProgress(
