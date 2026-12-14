@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.dsh.notes.BuildConfig
+import com.dsh.notes.ui.theme.tabularNumbers
 import com.dsh.notes.update.UpdateState
 
 /**
@@ -64,7 +65,7 @@ fun UpdateDialog(
 
     AlertDialog(
         onDismissRequest = { if (downloading == null) onLater() },
-        icon = { Icon(Icons.Default.SystemUpdate, contentDescription = null) },
+        icon = { Icon(Icons.Outlined.SystemUpdate, contentDescription = null) },
         title = { Text("发现新版本 ${info.versionName}") },
         text = {
             Column {
@@ -76,14 +77,14 @@ fun UpdateDialog(
 
                 if (downloading != null) {
                     Spacer(Modifier.height(12.dp))
-                    Text("正在下载更新包… ${downloading.percent}%")
+                    Text("正在下载更新包… ${downloading.percent}%", style = MaterialTheme.typography.bodyMedium.tabularNumbers())
                     Spacer(Modifier.height(8.dp))
                     LinearProgressIndicator(
                         progress = { downloading.percent / 100f },
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else if (info.notes.isNotBlank()) {
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
                     // 更新日志可能很长：限定高度并可上下滑动，避免显示不全
                     Text(
                         text = info.notes,
@@ -112,7 +113,7 @@ fun UpdateDialog(
                     // 次入口收进右侧的展开栏：装不上时还能自己去发布页
                     Box {
                         IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "更多")
+                            Icon(Icons.Outlined.MoreVert, contentDescription = "更多")
                         }
                         DropdownMenu(
                             expanded = menuOpen,

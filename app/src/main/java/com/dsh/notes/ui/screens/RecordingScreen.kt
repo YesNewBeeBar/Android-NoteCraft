@@ -18,30 +18,31 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeOff
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Fullscreen
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.VolumeOff
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.ui.draw.rotate
 import androidx.compose.animation.fadeOut
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
+
+
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
@@ -65,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -72,6 +74,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextAlign
@@ -93,6 +96,7 @@ import com.dsh.notes.ui.components.KeepScreenOn
 import com.dsh.notes.ui.components.LevelMeter
 import com.dsh.notes.ui.components.ThemeToggleButton
 import com.dsh.notes.ui.theme.recordColor
+import com.dsh.notes.ui.theme.tabularNumbers
 import com.dsh.notes.util.Permissions
 import com.dsh.notes.util.formatDuration
 
@@ -168,11 +172,11 @@ fun RecordingScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
                 .verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
 
             StatusHeader(
                 phase = state.phase,
@@ -209,7 +213,7 @@ fun RecordingScreen(
                 )
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             // 音量条：录音时给一个「麦克风在工作」的即时反馈
             if (state.isRecording) {
@@ -218,7 +222,7 @@ fun RecordingScreen(
                     muted = state.muted,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
             }
 
             // 实时上屏：录音中、开着、而且这次确实是 PCM（m4a 拿不到流，没得上屏）
@@ -243,7 +247,7 @@ fun RecordingScreen(
                     onResume = { viewModel.resumeRecording() },
                     onAbandon = { viewModel.cancelRecording() }
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
             }
 
             RecordButton(
@@ -272,14 +276,14 @@ fun RecordingScreen(
                 }
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
 
             // 整理那边没配好时，给一条「先录着」的退路：
             // 转写照跑，笔记先停在待处理，等补上 API 再重新整理就行
             if (state.phase == RecorderPhase.IDLE && canSkipOrganize) {
                 TextButton(onClick = { viewModel.startRecording() }) {
                     Icon(
-                        Icons.Default.Bolt,
+                        Icons.Outlined.Bolt,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )
@@ -302,9 +306,9 @@ fun RecordingScreen(
                 ) {
                     SecondaryAction(
                         icon = if (state.phase == RecorderPhase.PAUSED) {
-                            Icons.Default.PlayArrow
+                            Icons.Outlined.PlayArrow
                         } else {
-                            Icons.Default.Pause
+                            Icons.Outlined.Pause
                         },
                         label = if (state.phase == RecorderPhase.PAUSED) "继续" else "暂停",
                         onClick = {
@@ -316,7 +320,7 @@ fun RecordingScreen(
                         }
                     )
                     SecondaryAction(
-                        icon = if (state.muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp,
+                        icon = if (state.muted) Icons.Outlined.VolumeOff else Icons.Outlined.VolumeUp,
                         label = when {
                             state.muted -> "已静音"
                             !state.muteSupported -> "静音不可用"
@@ -326,7 +330,7 @@ fun RecordingScreen(
                         onClick = { viewModel.toggleMute() }
                     )
                     SecondaryAction(
-                        icon = Icons.Default.Close,
+                        icon = Icons.Outlined.Close,
                         label = "放弃",
                         danger = true,
                         onClick = { viewModel.cancelRecording() }
@@ -375,7 +379,7 @@ fun RecordingScreen(
             if (lastFinishedNoteId > 0 && state.phase == RecorderPhase.IDLE) {
                 Spacer(Modifier.height(20.dp))
                 Button(onClick = { onOpenNote(lastFinishedNoteId) }) {
-                    Icon(Icons.Default.GraphicEq, contentDescription = null)
+                    Icon(Icons.Outlined.GraphicEq, contentDescription = null)
                     Spacer(Modifier.size(8.dp))
                     Text("查看刚录的笔记")
                 }
@@ -424,7 +428,7 @@ private fun StatusHeader(
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = formatDuration(elapsedMs),
-            style = MaterialTheme.typography.displayMedium,
+            style = MaterialTheme.typography.displayMedium.tabularNumbers(),
             color = if (phase == RecorderPhase.RECORDING) {
                 MaterialTheme.colorScheme.primary
             } else {
@@ -477,7 +481,7 @@ private fun RecordButton(
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = container)
         ) {
             Icon(
-                imageVector = if (isRecording) Icons.Default.Stop else Icons.Default.Mic,
+                imageVector = if (isRecording) Icons.Outlined.Stop else Icons.Outlined.Mic,
                 contentDescription = if (isRecording) "结束录音" else "开始录音",
                 modifier = Modifier.size(46.dp)
             )
@@ -546,7 +550,7 @@ private fun LiveCaptionToggle(
             label = { Text(if (enabled) "实时上屏：开" else "实时上屏：关") },
             leadingIcon = {
                 Icon(
-                    imageVector = if (enabled) Icons.Default.GraphicEq else Icons.Default.VolumeOff,
+                    imageVector = if (enabled) Icons.Outlined.GraphicEq else Icons.Outlined.VolumeOff,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
@@ -593,7 +597,7 @@ private fun LiveCaptionPanel(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
         )
     ) {
-        Column(modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 12.dp)) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ActivityBars(barCount = 3)
                 Spacer(Modifier.size(8.dp))
@@ -605,7 +609,7 @@ private fun LiveCaptionPanel(
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = { fullScreen = true }) {
                     Icon(
-                        Icons.Default.Fullscreen,
+                        Icons.Outlined.Fullscreen,
                         contentDescription = "全屏查看转写",
                         modifier = Modifier.size(20.dp)
                     )
@@ -635,22 +639,33 @@ private fun LiveCaptionPanel(
                 decorFitsSystemWindows = false
             )
         ) {
+            /*
+             * 系统栏留白：主窗口量出来的值和 Dialog 自己窗口量出来的值取较大者。
+             *
+             * Dialog 的 inset 常常是 0，主窗口的偶尔量不到（比如从别的窗口切回来），
+             * 谁对用谁 —— 手势导航的细横条和三键导航的整条导航栏都压在这一段里。
+             */
+            val dialogInsets = LocalView.current.rootWindowInsets
+            val density = LocalDensity.current
+            val safeTop = with(density) {
+                maxOf(
+                    topInset,
+                    (dialogInsets?.getInsets(android.view.WindowInsets.Type.statusBars())?.top ?: 0).toDp()
+                )
+            }
+            val safeBottom = with(density) {
+                maxOf(
+                    bottomInset,
+                    (dialogInsets?.getInsets(android.view.WindowInsets.Type.navigationBars())?.bottom ?: 0).toDp()
+                )
+            }
+
             Surface(modifier = Modifier.fillMaxSize()) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        /*
-                         * Dialog 里的系统栏 inset 往往拿不到（返回 0），
-                         * 所以这里用主窗口量出来的真实高度手动留白：
-                         *   top    = 状态栏
-                         *   bottom = 导航栏 + 一点余量
-                         * 手势导航的细横条也压在这一段里，留够就不会被切。
-                         */
-                        .padding(
-                            top = topInset,
-                            bottom = bottomInset + 14.dp
-                        )
-                        .padding(horizontal = 18.dp, vertical = 12.dp)
+                        .padding(top = safeTop, bottom = safeBottom)
+                        .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -659,45 +674,54 @@ private fun LiveCaptionPanel(
                         )
                         Spacer(Modifier.weight(1f))
                         IconButton(onClick = { fullScreen = false }) {
-                            Icon(Icons.Default.Close, contentDescription = "关闭")
+                            Icon(Icons.Outlined.Close, contentDescription = "关闭")
                         }
                     }
                     HorizontalDivider()
                     Spacer(Modifier.height(12.dp))
 
                     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                        AutoFollowText(text = text, modifier = Modifier.fillMaxSize())
+                        // 操作区实际占多高，就给滚动内容留多少底部空间
+                        var actionHeightPx by remember { mutableIntStateOf(0) }
+                        val actionHeight = with(density) { actionHeightPx.toDp() }
 
-                        // 右下角圆钮：点开从左边依次伸出三个操作
+                        AutoFollowText(
+                            text = text,
+                            modifier = Modifier.fillMaxSize(),
+                            bottomContentPadding = actionHeight + CAPTION_ACTION_GAP
+                        )
+
+                        // 右下角圆钮：点开在它上方依次伸出三个操作
                         val rotation by animateFloatAsState(
                             targetValue = if (expanded) 45f else 0f,
-                            animationSpec = tween(220) , label = "caption-fab-rotation"
+                            animationSpec = tween(220),
+                            label = "caption-fab-rotation"
                         )
-                        Row(
+                        Column(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .padding(bottom = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                .onSizeChanged { actionHeightPx = it.height },
+                            horizontalAlignment = Alignment.End,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             listOf(
-                                Triple("结束", Icons.Default.Stop) {
+                                Triple("结束", Icons.Outlined.Stop) {
                                     onStop()
                                     fullScreen = false
                                 },
-                                Triple(if (paused) "继续" else "暂停", if (paused) Icons.Default.PlayArrow else Icons.Default.Pause) {
+                                Triple(if (paused) "继续" else "暂停", if (paused) Icons.Outlined.PlayArrow else Icons.Outlined.Pause) {
                                     if (paused) onResume() else onPause()
                                 },
-                                Triple("放弃", Icons.Default.Delete) {
+                                Triple("放弃", Icons.Outlined.Delete) {
                                     confirmAbandon = true
                                 }
                             ).forEachIndexed { index, (label, icon, action) ->
                                 AnimatedVisibility(
                                     visible = expanded,
                                     enter = fadeIn(tween(120, delayMillis = index * 45)) +
-                                        slideInHorizontally(tween(220, delayMillis = index * 45)) { it / 2 },
+                                        slideInVertically(tween(220, delayMillis = index * 45)) { it / 2 },
                                     exit = fadeOut(tween(70)) +
-                                        slideOutHorizontally(tween(120)) { it / 2 }
+                                        slideOutVertically(tween(120)) { it / 2 }
                                 ) {
                                     ExtendedFloatingActionButton(
                                         onClick = {
@@ -727,7 +751,7 @@ private fun LiveCaptionPanel(
                                 contentColor = MaterialTheme.colorScheme.onPrimary
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Add,
+                                    imageVector = Icons.Outlined.Add,
                                     contentDescription = if (expanded) "收起操作" else "展开操作",
                                     modifier = Modifier.rotate(rotation)
                                 )
@@ -763,9 +787,16 @@ private fun LiveCaptionPanel(
  *
  * 只在「用户本来就贴着底部」时才自动滚 —— 否则他往上翻看前文时，
  * 每来一句新话就被拽回底部，等于永远读不了历史。
+ *
+ * [bottomContentPadding] 是给叠在文字上面的操作区让位的：操作区多高就留多少，
+ * 滚到最底时最后一行正好停在操作区上方，不会被盖住。
  */
 @Composable
-private fun AutoFollowText(text: String, modifier: Modifier = Modifier) {
+private fun AutoFollowText(
+    text: String,
+    modifier: Modifier = Modifier,
+    bottomContentPadding: Dp = 0.dp
+) {
     val scrollState = rememberScrollState()
     var followTail by remember { mutableStateOf(true) }
 
@@ -778,23 +809,32 @@ private fun AutoFollowText(text: String, modifier: Modifier = Modifier) {
         }
     }
 
-    // 监听 maxValue 而不是 text：文字变长后布局才算完，这时 maxValue 才是新的
+    // 监听 maxValue 而不是 text：文字变长后布局才算完，这时 maxValue 才是新的。
+    // 操作区展开 / 收起会改底部留白，maxValue 同样会变，贴着底的人继续贴着底。
     LaunchedEffect(scrollState) {
         snapshotFlow { scrollState.maxValue }.collect {
             if (followTail) scrollState.scrollTo(scrollState.maxValue)
         }
     }
 
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = modifier.verticalScroll(scrollState)
-    )
+    Column(
+        modifier = modifier
+            .verticalScroll(scrollState)
+            .padding(bottom = bottomContentPadding)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
 }
 
 /** 转写栏折叠态高度 */
 private val LIVE_CAPTION_HEIGHT = 120.dp
+
+/** 全屏字幕正文与右下角操作区之间的必要间距 */
+private val CAPTION_ACTION_GAP = 12.dp
 
 /** 离底部这么近就算「贴着底」，单位是像素 */
 private const val TAIL_SLACK_PX = 24
@@ -808,22 +848,22 @@ private fun Tips(liveCaption: Boolean, engine: String) {
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
         )
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "使用提示",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = buildString {
                     appendLine("· 录音会以常驻通知的形式在后台进行，熄屏也不会中断。")
                     appendLine("· 转写引擎：$engine${if (liveCaption) "（实时上屏已开启）" else ""}")
                     appendLine(
                         if (liveCaption) {
-                            "· 实时上屏需要原始音频流，所以这次会录成 WAV（文件较大）。"
+                            "· 实时上屏需要原始音频流，所以这次录成 WAV（约 1.9MB/分钟）；每段音频会边录边上传给转写服务。"
                         } else {
-                            "· 格式在「设置 → 录音与处理」里选：m4a 省空间，WAV 支持静音与实时上屏。"
+                            "· 录音格式跟随「实时上屏」开关：现在关着，录成 M4A（约 0.24MB/分钟）。"
                         }
                     )
                     append("· 说完点红色按钮结束，之后可以自动转写并整理成 Markdown。")
@@ -848,7 +888,7 @@ private fun FormatBadge(text: String, highlight: Boolean) {
                     MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
                 }
             )
-            .padding(horizontal = 12.dp, vertical = 5.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp)
     ) {
         Text(
             text = text,

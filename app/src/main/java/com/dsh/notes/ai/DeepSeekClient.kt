@@ -54,7 +54,7 @@ class DeepSeekClient(private val client: OkHttpClient) {
         extraInstruction: String? = null
     ): NoteDigest = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) {
-            throw AiException("还没填 DeepSeek API Key", hint = "去「设置 → 笔记整理」里填写")
+            throw AiException("还没填 DeepSeek API Key", hint = "去「设置 → 服务配置 → 笔记整理」里填写")
         }
         if (transcript.isBlank()) throw AiException("没有可整理的文字内容")
 
@@ -115,7 +115,7 @@ class DeepSeekClient(private val client: OkHttpClient) {
         if (apiKey.isBlank()) {
             throw AiException(
                 "还没填 API Key",
-                hint = "去「设置 → 大肥鱼」填一个，或让它沿用笔记整理那套"
+                hint = "去「设置 → 服务配置 → AI 问答」填一个，或让它沿用笔记整理那套"
             )
         }
         if (messages.isEmpty()) throw AiException("没有要发送的内容")
@@ -262,7 +262,7 @@ class DeepSeekClient(private val client: OkHttpClient) {
             return NoteDigest(
                 title = title,
                 summary = content.replace(Regex("\\s+"), " ").trim().take(120),
-                markdown = content,
+                markdown = MarkdownNormalizer.normalize(content),
                 usage = usage
             )
         }
@@ -284,7 +284,8 @@ class DeepSeekClient(private val client: OkHttpClient) {
         return NoteDigest(
             title = AiTextCodec.stringOf(obj, "title").trim().take(60).ifBlank { "未命名笔记" },
             summary = AiTextCodec.stringOf(obj, "summary").trim().take(200),
-            markdown = markdown,
+            // 写库之前把正文里「标记后缺空格」的地方补齐：只动 markdown，其余字段一律不碰
+            markdown = MarkdownNormalizer.normalize(markdown),
             keyPoints = keyPoints,
             actionItems = actionItems,
             tags = tags,

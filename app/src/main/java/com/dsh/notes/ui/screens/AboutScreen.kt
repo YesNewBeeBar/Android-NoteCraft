@@ -16,8 +16,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -73,7 +73,7 @@ fun AboutScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(24.dp))
             Surface(
@@ -81,7 +81,7 @@ fun AboutScreen(
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "返回")
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
                 }
             }
 
@@ -100,7 +100,7 @@ fun AboutScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                 )
             ) {
-                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     InfoRow(
                         title = "版本",
                         value = "${BuildConfig.VERSION_NAME}（${BuildConfig.VERSION_CODE}）"
@@ -182,7 +182,7 @@ fun AboutScreen(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                 )
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         text = "自检",
                         style = MaterialTheme.typography.titleSmall,
@@ -191,7 +191,9 @@ fun AboutScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = buildString {
-                            appendLine("· 转写与整理都走 HTTP 接口，音频和文字会发送给你配置的服务商。")
+                            appendLine("· 转写和整理都走网络接口：录音（或它的分段）发给转写服务，文字发给整理服务。")
+                            appendLine("· 开着实时上屏时，录音切片会边录边上传给转写服务。")
+                            appendLine("· 选系统离线识别时，识别在设备上完成；录音文件仍然会保存。")
                             appendLine("· API Key 用 Android Keystore 加密后存在本机，不参与云备份。")
                             appendLine("· 录音文件存在 App 私有目录，卸载 App 会一起删掉，重要录音请先导出。")
                             append("· 转写引擎当前选择：${settings.asrEngine.label}")
@@ -240,7 +242,7 @@ private fun LinkRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 14.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
@@ -250,7 +252,7 @@ private fun LinkRow(
         )
         trailing?.invoke()
         Icon(
-            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )

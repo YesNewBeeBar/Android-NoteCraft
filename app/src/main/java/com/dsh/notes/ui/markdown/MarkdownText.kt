@@ -18,8 +18,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.outlined.CheckBox
+import androidx.compose.material.icons.outlined.CheckBoxOutlineBlank
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -256,7 +258,7 @@ private fun MarkdownBlocks(
 ) {
     val colors = MaterialTheme.colorScheme
 
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         blocks.forEach { block ->
             when (block) {
                 is MarkdownParser.Block.Heading -> {
@@ -271,24 +273,22 @@ private fun MarkdownBlocks(
                         style = style,
                         color = colors.onSurface,
                         modifier = Modifier.padding(
-                            top = if (block.level <= 2) 10.dp else 6.dp,
-                            bottom = 2.dp
+                            top = if (block.level <= 2) 12.dp else 8.dp,
+                            bottom = 4.dp
                         )
                     )
                 }
 
                 is MarkdownParser.Block.Bullet -> MarkdownRow(
-                    marker = when (block.checked) {
-                        true -> "☑"
-                        false -> "☐"
-                        null -> "•"
-                    },
+                    marker = "•",
+                    checked = block.checked,
                     indent = block.indent,
                     text = block.text,
                 )
 
                 is MarkdownParser.Block.Ordered -> MarkdownRow(
                     marker = "${block.number}.",
+                    checked = null,
                     indent = block.indent,
                     text = block.text,
                 )
@@ -296,12 +296,12 @@ private fun MarkdownBlocks(
                 is MarkdownParser.Block.Quote -> Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 3.dp),
+                        .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.Top
                 ) {
                     Box(
                         modifier = Modifier
-                            .padding(start = 2.dp, end = 8.dp)
+                            .padding(start = 4.dp, end = 8.dp)
                             .width(3.dp)
                             .background(colors.primary.copy(alpha = 0.6f), RoundedCornerShape(2.dp))
                             .padding(top = 14.dp)
@@ -312,7 +312,7 @@ private fun MarkdownBlocks(
                         color = colors.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 2.dp)
+                            .padding(vertical = 4.dp)
                     )
                 }
 
@@ -333,10 +333,10 @@ private fun MarkdownBlocks(
                     text = MarkdownParser.inline(block.text),
                     style = MaterialTheme.typography.bodyLarge,
                     color = colors.onSurface,
-                    modifier = Modifier.padding(vertical = 2.dp)
+                    modifier = Modifier.padding(vertical = 4.dp)
                 )
 
-                MarkdownParser.Block.Blank -> Box(Modifier.padding(top = 3.dp))
+                MarkdownParser.Block.Blank -> Box(Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -345,20 +345,37 @@ private fun MarkdownBlocks(
 @Composable
 private fun MarkdownRow(
     marker: String,
+    checked: Boolean?,
     indent: Int,
     text: String,
-) {    Row(
+) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = (indent * 14).dp, top = 1.dp, bottom = 1.dp),
+            .padding(start = (indent * 16).dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.Top
     ) {
-        Text(
-            text = marker,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.width(24.dp)
-        )
+        // 待办用线性复选框图标，其余用圆点 / 序号：不再用 ☑ ☐ 这类字符当图标
+        Box(modifier = Modifier.width(24.dp)) {
+            if (checked != null) {
+                Icon(
+                    imageVector = if (checked) {
+                        Icons.Outlined.CheckBox
+                    } else {
+                        Icons.Outlined.CheckBoxOutlineBlank
+                    },
+                    contentDescription = if (checked) "已完成" else "未完成",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+            } else {
+                Text(
+                    text = marker,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
         Text(
             text = MarkdownParser.inline(text),
             style = MaterialTheme.typography.bodyLarge,
@@ -382,7 +399,7 @@ private fun CodeBlock(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(vertical = 8.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(colors.surfaceVariant.copy(alpha = 0.45f))
     ) {
@@ -390,7 +407,7 @@ private fun CodeBlock(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(colors.surfaceVariant.copy(alpha = 0.75f))
-                .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
+                .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -404,7 +421,7 @@ private fun CodeBlock(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.ContentCopy,
+                    imageVector = Icons.Outlined.ContentCopy,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp)
                 )
@@ -417,7 +434,7 @@ private fun CodeBlock(
                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Default.Download,
+                    imageVector = Icons.Outlined.Download,
                     contentDescription = null,
                     modifier = Modifier.size(14.dp)
                 )
@@ -451,7 +468,7 @@ private fun TableBlock(block: MarkdownParser.Block.Table) {
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(scroll)
-            .padding(vertical = 6.dp)
+            .padding(vertical = 8.dp)
     ) {
         Column(
             modifier = Modifier
@@ -497,7 +514,7 @@ private fun TableCells(
                 fontWeight = if (header) FontWeight.SemiBold else null,
                 modifier = Modifier
                     .widthIn(min = 92.dp, max = 220.dp)
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                    .padding(horizontal = 12.dp, vertical = 8.dp)
             )
         }
     }

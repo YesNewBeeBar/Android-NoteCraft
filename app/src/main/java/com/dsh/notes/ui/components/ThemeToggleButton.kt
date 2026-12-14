@@ -1,9 +1,9 @@
 package com.dsh.notes.ui.components
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.DarkMode
-import androidx.compose.material.icons.filled.LightMode
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -23,9 +23,9 @@ fun ThemeToggleButton(
     IconButton(onClick = onToggle) {
         Icon(
             imageVector = when (themeMode) {
-                ThemeMode.FOLLOW_SYSTEM -> Icons.Default.BrightnessAuto
-                ThemeMode.LIGHT -> Icons.Default.LightMode
-                ThemeMode.DARK -> Icons.Default.DarkMode
+                ThemeMode.FOLLOW_SYSTEM -> Icons.Outlined.BrightnessAuto
+                ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                ThemeMode.DARK -> Icons.Outlined.DarkMode
             },
             contentDescription = "主题：${themeMode.label}（点击切换）"
         )

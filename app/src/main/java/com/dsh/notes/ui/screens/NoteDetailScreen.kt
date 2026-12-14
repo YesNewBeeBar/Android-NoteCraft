@@ -20,26 +20,26 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PauseCircle
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.PlayCircle
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Spellcheck
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.MoreHoriz
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PauseCircle
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.PlayCircle
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Spellcheck
+import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SmallFloatingActionButton
@@ -67,6 +67,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -97,6 +98,7 @@ import com.dsh.notes.ui.components.KeepScreenOn
 import com.dsh.notes.ui.components.StatusChip
 import com.dsh.notes.ui.components.WaveformView
 import com.dsh.notes.ui.markdown.MarkdownBody
+import com.dsh.notes.ui.theme.tabularNumbers
 import com.dsh.notes.util.NoteSharing
 import com.dsh.notes.util.copyToClipboard
 import com.dsh.notes.util.formatDateTime
@@ -221,7 +223,7 @@ fun NoteDetailScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 },
                 actions = {
@@ -236,7 +238,7 @@ fun NoteDetailScreen(
                         }
                     }) {
                         Icon(
-                            imageVector = if (editing) Icons.Default.Visibility else Icons.Default.Edit,
+                            imageVector = if (editing) Icons.Outlined.Visibility else Icons.Outlined.Edit,
                             contentDescription = if (editing) "预览" else "编辑"
                         )
                     }
@@ -250,15 +252,15 @@ fun NoteDetailScreen(
                     }) {
                         Icon(
                             imageVector = when {
-                                speech.playing -> Icons.Default.PauseCircle
-                                speech.paused -> Icons.Default.PlayCircle
-                                else -> Icons.Default.VolumeUp
+                                speech.playing -> Icons.Outlined.PauseCircle
+                                speech.paused -> Icons.Outlined.PlayCircle
+                                else -> Icons.Outlined.VolumeUp
                             },
                             contentDescription = if (speech.playing) "暂停朗读" else "朗读笔记"
                         )
                     }
                     IconButton(onClick = { menuExpanded = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "更多")
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "更多")
                     }
                     DropdownMenu(
                         expanded = menuExpanded,
@@ -267,7 +269,7 @@ fun NoteDetailScreen(
                         // 常用：整理 / 转写
                         DropdownMenuItem(
                             text = { Text("重新整理（用 DeepSeek）") },
-                            leadingIcon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 viewModel.summarize()
@@ -275,7 +277,7 @@ fun NoteDetailScreen(
                         )
                         DropdownMenuItem(
                             text = { Text("重新转写音频") },
-                            leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 viewModel.transcribe()
@@ -283,7 +285,7 @@ fun NoteDetailScreen(
                         )
                         DropdownMenuItem(
                             text = { Text("转写 + 整理全流程") },
-                            leadingIcon = { Icon(Icons.Default.Refresh, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 viewModel.processAll()
@@ -292,7 +294,7 @@ fun NoteDetailScreen(
                         // 常用：保存
                         DropdownMenuItem(
                             text = { Text("保存为 Markdown") },
-                            leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.Description, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 viewModel.exportToDefault()
@@ -300,7 +302,7 @@ fun NoteDetailScreen(
                         )
                         DropdownMenuItem(
                             text = { Text("另存到其他位置…") },
-                            leadingIcon = { Icon(Icons.Default.UploadFile, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.UploadFile, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 pickDirectory.launch(null)
@@ -309,7 +311,7 @@ fun NoteDetailScreen(
                         // 不常用的收进二级，但删除必须留在外面
                         DropdownMenuItem(
                             text = { Text("更多工具") },
-                            leadingIcon = { Icon(Icons.Default.MoreHoriz, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.MoreHoriz, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 showToolsDialog = true
@@ -317,7 +319,7 @@ fun NoteDetailScreen(
                         )
                         DropdownMenuItem(
                             text = { Text("删除这条笔记") },
-                            leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
+                            leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                             onClick = {
                                 menuExpanded = false
                                 showDeleteDialog = true
@@ -362,7 +364,7 @@ fun NoteDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp)
+                .padding(horizontal = 16.dp)
         ) {
             Spacer(Modifier.height(8.dp))
 
@@ -375,7 +377,7 @@ fun NoteDetailScreen(
                     onStop = viewModel::stopSpeech,
                     onSpeed = viewModel::setSpeechSpeed
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
             }
 
             // ---- 元信息 ----
@@ -390,7 +392,7 @@ fun NoteDetailScreen(
                 if (current.audioDurationMs > 0) {
                     Text(
                         text = " · ${formatDuration(current.audioDurationMs)}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -400,7 +402,7 @@ fun NoteDetailScreen(
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 10.dp),
+                        .padding(top = 8.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
                     )
@@ -409,7 +411,7 @@ fun NoteDetailScreen(
                         text = error,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onErrorContainer,
-                        modifier = Modifier.padding(12.dp)
+                        modifier = Modifier.padding(16.dp)
                     )
                 }
             }
@@ -462,7 +464,7 @@ fun NoteDetailScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                    Spacer(Modifier.size(10.dp))
+                    Spacer(Modifier.size(8.dp))
                     Text(
                         text = progress?.message.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
@@ -475,7 +477,7 @@ fun NoteDetailScreen(
                 TagRow(tags = current.tags())
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
 
             // ---- 正文 / 编辑 ----
             if (editing) {
@@ -495,8 +497,8 @@ fun NoteDetailScreen(
                         .fillMaxWidth()
                         .height(420.dp)
                 )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = {
                         viewModel.updateTitle(titleDraft.trim())
                         viewModel.updateBody(bodyDraft)
@@ -510,7 +512,7 @@ fun NoteDetailScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 28.dp),
+                            .padding(vertical = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
@@ -518,7 +520,7 @@ fun NoteDetailScreen(
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = "点右上角菜单里的「转写 + 整理全流程」试试",
                             style = MaterialTheme.typography.bodyMedium,
@@ -546,9 +548,9 @@ fun NoteDetailScreen(
 
                 // 整理结果之外，把原始转写折叠起来备查
                 if (current.refinedMarkdown.isNotBlank() && current.transcript.isNotBlank()) {
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
                     TextButton(onClick = { showTranscript = !showTranscript }) {
-                        Icon(Icons.Default.Description, contentDescription = null)
+                        Icon(Icons.Outlined.Description, contentDescription = null)
                         Spacer(Modifier.size(6.dp))
                         Text(if (showTranscript) "收起原始转写" else "查看原始转写")
                     }
@@ -563,7 +565,7 @@ fun NoteDetailScreen(
                                 text = current.transcript,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(12.dp)
+                                modifier = Modifier.padding(16.dp)
                             )
                         }
                     }
@@ -587,11 +589,11 @@ fun NoteDetailScreen(
                     text = provenance,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 18.dp)
+                    modifier = Modifier.padding(top = 16.dp)
                 )
             }
 
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(32.dp))
         }
     }
 
@@ -639,29 +641,29 @@ fun NoteDetailScreen(
             title = { Text("更多工具") },
             text = {
                 Column {
-                    ToolRow("重拟标题", Icons.Default.AutoAwesome) {
+                    ToolRow("重拟标题", Icons.Outlined.AutoAwesome) {
                         showToolsDialog = false
                         viewModel.regenerateTitle()
                     }
-                    ToolRow("复制正文", Icons.Default.ContentCopy) {
+                    ToolRow("复制正文", Icons.Outlined.ContentCopy) {
                         showToolsDialog = false
                         note?.let { copyToClipboard(context, "笔记", it.displayBody) }
                     }
-                    ToolRow("复制摘要 + 待办", Icons.Default.Checklist) {
+                    ToolRow("复制摘要 + 待办", Icons.Outlined.Checklist) {
                         showToolsDialog = false
                         note?.let {
                             copyToClipboard(context, "摘要 + 待办", NoteSharing.summaryAndTodo(it))
                         }
                     }
-                    ToolRow("导出音频文件…", Icons.Default.GraphicEq) {
+                    ToolRow("导出音频文件…", Icons.Outlined.GraphicEq) {
                         showToolsDialog = false
                         pickAudioDirectory.launch(null)
                     }
-                    ToolRow("检查疑似错误", Icons.Default.Spellcheck) {
+                    ToolRow("检查疑似错误", Icons.Outlined.Spellcheck) {
                         showToolsDialog = false
                         viewModel.checkSuspects()
                     }
-                    ToolRow("删除音频文件…", Icons.Default.GraphicEq) {
+                    ToolRow("删除音频文件…", Icons.Outlined.GraphicEq) {
                         showToolsDialog = false
                         showDeleteAudioDialog = true
                     }
@@ -777,7 +779,7 @@ private fun SpeechBar(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         )
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = when {
@@ -800,7 +802,7 @@ private fun SpeechBar(
                 if (state.total > 0) {
                     Text(
                         text = "${(state.index + 1).coerceAtMost(state.total)}/${state.total}",
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -816,7 +818,7 @@ private fun SpeechBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilledIconButton(onClick = { if (state.playing) onPause() else onResume() }) {
                     Icon(
-                        imageVector = if (state.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        imageVector = if (state.playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                         contentDescription = if (state.playing) "暂停" else "继续"
                     )
                 }
@@ -827,7 +829,7 @@ private fun SpeechBar(
                         containerColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 ) {
-                    Icon(Icons.Default.Stop, contentDescription = "停止")
+                    Icon(Icons.Outlined.Stop, contentDescription = "停止")
                 }
                 Spacer(Modifier.weight(1f))
                 listOf(0.75f, 1.0f, 1.25f, 1.5f).forEach { speed ->
@@ -885,7 +887,7 @@ private fun SuspectsDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LazyRow(
                             modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             items(items = suspect.suggestions) { candidate ->
@@ -962,7 +964,7 @@ private fun AudioSection(
         )
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilledIconButton(
@@ -970,7 +972,7 @@ private fun AudioSection(
                 enabled = !filePath.isNullOrBlank()
             ) {
                 Icon(
-                    imageVector = if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    imageVector = if (playing) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
                     contentDescription = if (playing) "暂停" else "播放"
                 )
             }
@@ -979,7 +981,7 @@ private fun AudioSection(
                 WaveformView(peaks = peaks, progress = progressRatio)
                 Text(
                     text = "${formatDuration(durationMs)} · ${formatSize(sizeBytes)}",
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -992,7 +994,9 @@ private fun AudioSection(
  *
  * 以前是普通 Row：标签一多放不下就挤压子项，最后一个 chip 被压成一条、
  * 里面的文字被迫折行，于是高度参差不齐。这里改成可换行的 FlowRow，
- * 并强制标签单行显示，所有 chip 高度一致。
+ * 并强制标签单行显示，所有标签高度一致。
+ *
+ * 标签只是标记、不可点，所以用普通表面而不是带点击反馈的 chip。
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -1001,20 +1005,23 @@ private fun TagRow(tags: List<String>) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         tags.forEach { tag ->
-            AssistChip(
-                onClick = {},
-                label = {
-                    Text(
-                        text = tag,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            ) {
+                Text(
+                    text = tag,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                )
+            }
         }
     }
 }

@@ -28,7 +28,28 @@ object PromptBuilder {
 
     // ------------------------------------------------------------ 整理提示词
 
-    const val DEFAULT_SYSTEM_PROMPT = """你是一个中文笔记整理助手。用户会给你一段由语音转写得到的原始文字（可能有错别字、口语重复、缺少标点）。
+    /**
+     * 所有整理路径共享的 Markdown 输出契约。
+     *
+     * 默认提示词、合并提示词、模板、自定义提示词最终都只带**一份**它：
+     * [withJsonContract] 发现正文里已经有这段就不再追加，
+     * 免得用户把内置默认整段复制成自定义之后，同一套要求被叠两遍。
+     */
+    private const val MARKDOWN_CONTRACT_HEADING = "markdown 字段的格式要求（必须严格遵守）："
+
+    private val MARKDOWN_CONTRACT = """$MARKDOWN_CONTRACT_HEADING
+- 标题用 ATX 写法：# 标题 到 ###### 标题，# 之后必须有一个空格；禁止 ##标题。
+- 正文内部只用 ## 及以下级别，不要输出 # 一级标题（导出的文件里已经有 H1）。
+- 无序列表写作 - 内容，- 之后必须有一个空格；禁止 -内容。
+- 待办写作 - [ ] 内容，- 与 [ ] 之间、[ ] 与事项之间都要有空格。
+- 标题、段落、列表、引用、代码块之间留一个空行。
+- 代码围栏必须单独占一行。
+- markdown 字段只放正文：不写 YAML front matter、不加 JSON 包装、不写解释性前言。
+- 最终输出必须是合法 JSON，markdown 里的换行与引号要正确转义。"""
+
+    private const val JSON_CONTRACT_HEADING = "无论上面的要求如何，最终都必须只输出一个 JSON 对象"
+
+    private val DEFAULT_BODY = """你是一个中文笔记整理助手。用户会给你一段由语音转写得到的原始文字（可能有错别字、口语重复、缺少标点）。
 
 你的任务：把它整理成一份干净、准确、可以直接归档的 Markdown 笔记。
 
@@ -46,7 +67,7 @@ object PromptBuilder {
   "key_points": ["要点1", "要点2"],
   "action_items": ["待办1", "待办2"],
   "tags": ["标签1", "标签2"],
-  "markdown": "整理后的完整正文，用 Markdown 语法：## 小标题、- 列表、**加粗** 关键词"
+  "markdown": "整理后的完整正文"
 }
 
 字段说明：
@@ -55,13 +76,15 @@ object PromptBuilder {
 - tags：2~5 个短标签，用于以后检索。
 - markdown：这是笔记正文，要完整、可读、有自己的结构，不要只是照抄原文。"""
 
+    val DEFAULT_SYSTEM_PROMPT: String = DEFAULT_BODY + "\n\n" + MARKDOWN_CONTRACT
+
     /**
      * 合并多条笔记用的系统提示词。
      *
      * 输出字段和普通整理保持一致（这样结构化数据、导出、标签全都照旧能用），
      * 区别只在「怎么处理多来源」：去重、按主题重组、标注冲突。
      */
-    const val MERGE_SYSTEM_PROMPT = """你是一个中文笔记整理助手。用户会给你**多条**互不相同的笔记内容，每条之间用「### 第 N 条」分隔。
+    private val MERGE_BODY = """你是一个中文笔记整理助手。用户会给你**多条**互不相同的笔记内容，每条之间用「### 第 N 条」分隔。
 
 你的任务：把它们合并成**一篇**干净、有条理、可直接归档的 Markdown 笔记。
 
@@ -81,7 +104,7 @@ object PromptBuilder {
   "key_points": ["要点1", "要点2"],
   "action_items": ["待办1", "待办2"],
   "tags": ["标签1", "标签2"],
-  "markdown": "合并整理后的完整正文，用 Markdown 语法：## 小标题、- 列表、**加粗** 关键词"
+  "markdown": "合并整理后的完整正文"
 }
 
 字段说明：
@@ -89,6 +112,9 @@ object PromptBuilder {
 - action_items：只放明确要做的事（谁、做什么、什么时候）；没有就给空数组。
 - tags：2~5 个短标签，用于以后检索。
 - markdown：这是合并后的笔记正文，要有自己的结构，不要只是把几条原文接在一起。"""
+
+    val MERGE_SYSTEM_PROMPT: String = MERGE_BODY + "\n\n" + MARKDOWN_CONTRACT
+
 
     /**
      * 常用模板库：一键换风格，不用每次重写提示词。
@@ -193,14 +219,24 @@ object PromptBuilder {
         "请为下面这段笔记内容起一个不超过 20 字的中文标题，只输出标题本身，不要引号、不要标点结尾。"
 
     /**
-     * 不论用户写了什么，都补上 JSON 字段约定 ——
+     * 不论用户写了什么，都补上 JSON 字段约定和 Markdown 格式契约 ——
      * 否则模型可能回一段漂亮的 Markdown，而 App 拿不到标题/要点/待办。
+     *
+     * 两段都只在正文里没有的时候才追加：用户把内置默认整段复制成自定义提示词时，
+     * 同一套要求不会被叠两遍。
      */
     private fun withJsonContract(base: String): String = buildString {
-        appendLine(base.trim())
-        appendLine()
-        appendLine("无论上面的要求如何，最终都必须只输出一个 JSON 对象，字段为：")
-        appendLine("title（不超过 20 字）、summary（一到两句）、key_points（字符串数组）、")
-        appendLine("action_items（字符串数组，没有就给空数组）、tags（字符串数组）、markdown（完整正文）。")
+        val trimmed = base.trim()
+        appendLine(trimmed)
+        if (JSON_CONTRACT_HEADING !in trimmed) {
+            appendLine()
+            appendLine("无论上面的要求如何，最终都必须只输出一个 JSON 对象，字段为：")
+            appendLine("title（不超过 20 字）、summary（一到两句）、key_points（字符串数组）、")
+            appendLine("action_items（字符串数组，没有就给空数组）、tags（字符串数组）、markdown（完整正文）。")
+        }
+        if (MARKDOWN_CONTRACT_HEADING !in trimmed) {
+            appendLine()
+            appendLine(MARKDOWN_CONTRACT)
+        }
     }
 }

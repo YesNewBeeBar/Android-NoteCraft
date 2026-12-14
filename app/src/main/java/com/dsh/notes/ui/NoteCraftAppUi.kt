@@ -42,9 +42,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Notes
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Notes
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -110,9 +110,9 @@ private enum class Destination(
     val label: String,
     val icon: ImageVector
 ) {
-    RECORD("record", "录音", Icons.Default.Mic),
-    NOTES("notes", "笔记", Icons.Default.Notes),
-    SETTINGS("settings", "设置", Icons.Default.Settings)
+    RECORD("record", "录音", Icons.Outlined.Mic),
+    NOTES("notes", "笔记", Icons.Outlined.Notes),
+    SETTINGS("settings", "设置", Icons.Outlined.Settings)
 }
 
 @Composable

@@ -28,18 +28,16 @@ fun StatusChip(
         modifier = modifier
             .clip(RoundedCornerShape(6.dp))
             .background(background)
-            .padding(horizontal = 7.dp, vertical = 3.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (status.isBusy) {
             CircularProgressIndicator(
-                modifier = Modifier
-                    .size(11.dp)
-                    .padding(end = 0.dp),
+                modifier = Modifier.size(12.dp),
                 strokeWidth = 1.5.dp,
                 color = foreground
             )
-            Box(Modifier.size(5.dp))
+            Box(Modifier.size(4.dp))
         }
         Text(
             text = status.label,

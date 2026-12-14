@@ -68,10 +68,30 @@ class FloatingBallService : Service() {
     /**
      * 正在播「收回去」的动画。
      *
-     * 这 160ms 里任何把 alpha/scale 恢复成展开态的刷新都要跳过，
+     * 这 170ms 里任何把 alpha/scale 恢复成展开态的刷新都要跳过，
      * 否则最后一帧会闪一下完整的面板 —— 看起来像收起来又蹦出来。
      */
     private var collapsing = false
+
+    /**
+     * 动画代次。
+     *
+     * 每发起一轮展开 / 收起 / 拆除就 +1，post 回调和 Animator 监听都先比代次：
+     * 对不上说明这轮动画已经被更新的那一轮接管，过期回调既不能删面板，
+     * 也不能再改它的 alpha、位置或裁剪。
+     */
+    private var animGen = 0
+
+    /** 当前归属 animGen 的圆形揭开动画；新一轮开始前先取消它 */
+    private var reveal: android.animation.Animator? = null
+
+    /**
+     * 展开动画还在排队（post 没跑）。
+     *
+     * 这时面板 alpha 是 0，任何刷新都不能把它顶回展开态，否则会在动画开始前
+     * 画出完整面板。
+     */
+    private var revealPending = false
 
     /** 面板这次展开在哪一侧：收起的圆弧要从同一侧收回去 */
     private var panelOnRight = true
@@ -311,8 +331,15 @@ class FloatingBallService : Service() {
         val y = (bp.y + ballH / 2 - panelH / 2)
             .coerceIn(0, (metrics.heightPixels - panelH).coerceAtLeast(0))
 
-        // 又被打开了：取消「正在收起」状态，否则动画回调会把面板删掉
+        /*
+         * 这一轮展开独占面板：**先换代次，再取消上一轮还在跑的动画**。
+         *
+         * 顺序不能反 —— 取消会让旧动画的 onAnimationEnd 立刻回调，
+         * 那时它已经对不上代次，只会被忽略，不会把刚挂上去的面板删掉。
+         */
+        val gen = ++animGen
         collapsing = false
+        cancelReveal()
         panelView.animate().cancel()
         /*
          * 关键：**加进窗口之前**就要设成「缩到最小 + 全透明」。
@@ -344,17 +371,17 @@ class FloatingBallService : Service() {
         }
 
         /*
-         * 「伸出来」：从球贴着的那条边往外长，不是原地淡入。
-         * 贴右边就从左端长出去，贴左边就从右端长出去 —— 和球的方向一致。
-         */
-        /*
          * 「伸出来」：圆形揭开。
          *
          * 圆点放在球贴着的那条边（贴右 → 左端，贴左 → 右端），半径 0 长到盖住整条，
          * 于是推进的边界天然是**一段圆弧**，视觉上就是从球里往右（或往左）擦出来。
          * 半径从 0 开始，意味着加进窗口的第一帧就是「什么都没有」——不会再闪。
          */
+        revealPending = true
         panelView.post {
+            // 排队期间可能已经被收起 / 拆除：这一轮作废，面板不归它管
+            if (gen != animGen) return@post
+            revealPending = false
             val w = panelView.width.takeIf { it > 0 } ?: panelW
             val h = panelView.height.takeIf { it > 0 } ?: panelH
             val cx = if (onRight) 0 else w
@@ -362,19 +389,34 @@ class FloatingBallService : Service() {
             val maxRadius = kotlin.math.hypot(w.toDouble(), h.toDouble()).toFloat()
             runCatching {
                 panelView.alpha = appliedAlpha
-                android.view.ViewAnimationUtils
+                val anim = android.view.ViewAnimationUtils
                     .createCircularReveal(panelView, cx, cy, 0f, maxRadius)
                     .apply {
                         duration = 200
                         interpolator = android.view.animation.DecelerateInterpolator()
                     }
-                    .start()
+                reveal = anim
+                anim.addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (gen != animGen) return
+                        reveal = null
+                    }
+                })
+                anim.start()
             }.onFailure {
-                // 极少数机型不支持，退回淡入，至少不会完全不显示
+                // 极少数机型不支持，退回直接显示；上一轮收起留下的圆形裁剪要一起清掉
+                panelView.clipToOutline = false
                 panelView.alpha = appliedAlpha
             }
         }
         expanded = true
+    }
+
+    /** 取消当前在跑的揭开动画；调用方必须已经换过代次，否则旧回调仍会生效 */
+    private fun cancelReveal() {
+        reveal?.cancel()
+        reveal = null
+        revealPending = false
     }
 
     /** 球被拖动时，把已经展开的条重新摆到球旁边（不重播动画） */
@@ -403,48 +445,52 @@ class FloatingBallService : Service() {
 
     private fun collapse() {
         val panelView = panel ?: return
-        if (panelView.parent != null) {
-            collapsing = true
-            panelView.animate().cancel()
-            val w = panelView.width
-            val h = panelView.height
-            val cx = if (panelOnRight) 0 else w
-            val maxRadius = kotlin.math.hypot(w.toDouble(), h.toDouble()).toFloat()
-            // 收回：圆形揭开倒放 —— 圆弧边界从右往左（或反方向）擦回去
-            val started = runCatching {
-                android.view.ViewAnimationUtils
-                    .createCircularReveal(panelView, cx, h / 2, maxRadius, 0f)
-                    .apply {
-                        duration = 170
-                        interpolator = android.view.animation.AccelerateInterpolator()
-                        addListener(object : android.animation.AnimatorListenerAdapter() {
-                            override fun onAnimationEnd(animation: android.animation.Animator) {
-                                /*
-                                 * 无条件移除。
-                                 *
-                                 * 之前这里写着 if (!expanded)，于是「收回途中又收到一次展开」
-                                 * 时视图会留在窗口里：circularReveal 的裁剪一旦被后续的
-                                 * 布局 / alpha 变更丢掉，完整面板就会闪一帧 ——
-                                 * 正是反馈里「收回时又冒出三个按钮」的那个瞬间。
-                                 */
-                                runCatching { windowManager?.removeView(panelView) }
-                                collapsing = false
-                                if (expanded) {
-                                    // 这 170ms 里确实又被要求展开：移除后重新播展开
-                                    expanded = false
-                                    expand()
-                                }
-                            }
-                        })
-                    }
-                    .start()
-            }.isSuccess
-            if (!started) {
-                runCatching { windowManager?.removeView(panelView) }
-                collapsing = false
-            }
-        }
         expanded = false
+        if (panelView.parent == null) {
+            collapsing = false
+            return
+        }
+
+        // 同样先换代次再取消：上一轮的展开动画可能还没播完
+        val gen = ++animGen
+        collapsing = true
+        cancelReveal()
+
+        val w = panelView.width
+        val h = panelView.height
+        val cx = if (panelOnRight) 0 else w
+        val maxRadius = kotlin.math.hypot(w.toDouble(), h.toDouble()).toFloat()
+        // 收回：圆形揭开倒放 —— 圆弧边界从右往左（或反方向）擦回去
+        val started = runCatching {
+            val anim = android.view.ViewAnimationUtils
+                .createCircularReveal(panelView, cx, h / 2, maxRadius, 0f)
+                .apply {
+                    duration = 170
+                    interpolator = android.view.animation.AccelerateInterpolator()
+                    addListener(object : android.animation.AnimatorListenerAdapter() {
+                        override fun onAnimationEnd(animation: android.animation.Animator) {
+                            /*
+                             * 只认自己这一代。
+                             *
+                             * 收起途中又被展开 / 再收起 / 服务要拆时，这里已经过期：
+                             * 面板归新一轮管，旧回调既不能删它，也不能改它的状态。
+                             * （cancel() 同样会触发 onAnimationEnd，所以代次检查是必须的。）
+                             */
+                            if (gen != animGen) return
+                            reveal = null
+                            collapsing = false
+                            runCatching { windowManager?.removeView(panelView) }
+                        }
+                    })
+                }
+            reveal = anim
+            anim.start()
+        }.isSuccess
+        if (!started) {
+            reveal = null
+            collapsing = false
+            runCatching { windowManager?.removeView(panelView) }
+        }
     }
 
     /** 录音时不再做「呼吸」脉动：球只是变红，保持静止 */
@@ -458,7 +504,12 @@ class FloatingBallService : Service() {
     }
 
     private fun removeAll() {
-        collapse()
+        // 服务要拆了：作废所有在途回调，直接把面板摘掉，不再播收起动画
+        animGen++
+        cancelReveal()
+        collapsing = false
+        expanded = false
+        panel?.let { view -> runCatching { windowManager?.removeView(view) } }
         ball?.let { view -> runCatching { windowManager?.removeView(view) } }
         pulse?.cancel()
         pulse = null
@@ -544,8 +595,9 @@ class FloatingBallService : Service() {
             }
         }
         ballView.alpha = appliedAlpha
-        // 正在收起时别把面板的 alpha 顶回去，否则最后一帧会闪出完整面板
-        if (!collapsing) panel?.alpha = appliedAlpha
+        // 收起中、或者展开动画还没开始播时，都别把面板的 alpha 顶回去，
+        // 否则会画出完整面板
+        if (!collapsing && !revealPending) panel?.alpha = appliedAlpha
     }
 
     private fun observeState() {

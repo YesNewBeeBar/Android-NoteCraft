@@ -24,8 +24,8 @@ android {
         applicationId = "com.dsh.notes"
         minSdk = 26
         targetSdk = 35
-        versionCode = 57
-        versionName = "1.5.4"
+        versionCode = 58
+        versionName = "1.5.5"
         vectorDrawables.useSupportLibrary = true
         // sherpa-onnx 只编了 arm64-v8a；打包也只带这一套 so
         ndk { abiFilters += listOf("arm64-v8a") }

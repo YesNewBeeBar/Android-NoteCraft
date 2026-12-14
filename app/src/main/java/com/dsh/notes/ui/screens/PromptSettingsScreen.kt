@@ -15,11 +15,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -85,7 +85,7 @@ fun PromptSettingsScreen(
                 title = { Text("提示词") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
                     }
                 }
             )
@@ -103,7 +103,7 @@ fun PromptSettingsScreen(
 
             // ==================== 转写提示词 ====================
             SectionCard(
-                icon = Icons.Default.Mic,
+                icon = Icons.Outlined.Mic,
                 title = "转写提示词",
                 subtitle = "给转写模型的「术语线索」，不是命令。用来减少专有名词听错"
             ) {
@@ -131,7 +131,7 @@ fun PromptSettingsScreen(
 
             // ==================== 整理提示词 ====================
             SectionCard(
-                icon = Icons.Default.AutoAwesome,
+                icon = Icons.Outlined.AutoAwesome,
                 title = "整理提示词",
                 subtitle = "真正的系统指令，决定转写文字被整理成什么样子"
             ) {
@@ -144,7 +144,7 @@ fun PromptSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     text = "模板库（点一下套用，再点一下取消）",
                     style = MaterialTheme.typography.titleSmall,
@@ -192,7 +192,7 @@ fun PromptSettingsScreen(
 
             // ==================== 内置默认全文 ====================
             SectionCard(
-                icon = Icons.Default.Restore,
+                icon = Icons.Outlined.Restore,
                 title = "内置默认整理提示词（全文）",
                 subtitle = "想改就整段复制走，改成自己的版本"
             ) {
@@ -219,7 +219,7 @@ fun PromptSettingsScreen(
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.ContentCopy,
+                                    imageVector = Icons.Outlined.ContentCopy,
                                     contentDescription = null,
                                     modifier = Modifier.size(14.dp)
                                 )
@@ -300,7 +300,7 @@ private fun DraftTextField(
             text = ""
             dirty = false
         }) {
-            Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.size(6.dp))
             Text("清空")
         }
@@ -361,13 +361,13 @@ private fun SectionCard(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
         )
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     imageVector = icon,

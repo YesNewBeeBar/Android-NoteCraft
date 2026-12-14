@@ -22,16 +22,16 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddComment
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.AddComment
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.OpenInFull
+import androidx.compose.material.icons.outlined.Send
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -161,21 +161,21 @@ fun FishAiScreen(
             TopAppBar(
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "返回笔记")
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回笔记")
                     }
                 },
                 title = { Text(fishName) },
                 actions = {
                     if (onExpand != null) {
                         IconButton(onClick = onExpand) {
-                            Icon(Icons.Default.OpenInFull, contentDescription = "全屏继续")
+                            Icon(Icons.Outlined.OpenInFull, contentDescription = "全屏继续")
                         }
                     }
                     IconButton(onClick = { showHistory = true }, enabled = !sending) {
-                        Icon(Icons.Default.History, contentDescription = "历史对话")
+                        Icon(Icons.Outlined.History, contentDescription = "历史对话")
                     }
                     IconButton(onClick = { viewModel.newSession() }, enabled = !sending) {
-                        Icon(Icons.Default.AddComment, contentDescription = "新对话")
+                        Icon(Icons.Outlined.AddComment, contentDescription = "新对话")
                     }
                 }
             )
@@ -294,7 +294,7 @@ private fun HistorySheet(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -310,7 +310,7 @@ private fun HistorySheet(
                 text = "还没有历史对话。",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(20.dp)
+                modifier = Modifier.padding(16.dp)
             )
         } else {
             LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
@@ -319,7 +319,7 @@ private fun HistorySheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onOpen(session.id) }
-                            .padding(start = 20.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -336,7 +336,7 @@ private fun HistorySheet(
                             )
                         }
                         IconButton(onClick = { onDelete(session.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "删除这段对话")
+                            Icon(Icons.Outlined.Delete, contentDescription = "删除这段对话")
                         }
                     }
                     HorizontalDivider()
@@ -357,7 +357,7 @@ private fun FishEmptyState(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -380,13 +380,13 @@ private fun FishEmptyState(
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             text = "会读你的笔记，帮你串知识点、找关联、补背景",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
 
         listOf(
             "把这几节课的知识点串成一条线",
@@ -397,11 +397,11 @@ private fun FishEmptyState(
             AssistChip(
                 onClick = { onPickPrompt(prompt) },
                 label = { Text(prompt) },
-                modifier = Modifier.padding(vertical = 3.dp)
+                modifier = Modifier.padding(vertical = 4.dp)
             )
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(16.dp))
         Text(
             text = "回答可能不准确，重要内容请回原始笔记核对。",
             style = MaterialTheme.typography.labelSmall,
@@ -428,7 +428,7 @@ private fun MessageBubble(
                     text = message.content,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(12.dp)
+                    modifier = Modifier.padding(16.dp)
                 )
             }
         }
@@ -446,7 +446,7 @@ private fun MessageBubble(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                 )
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     MarkdownBody(
                         markdown = message.content,
                         onAskSelection = onAsk
@@ -473,7 +473,7 @@ private fun StreamingBubble(text: String, name: String) {
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
             )
         ) {
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 if (text.isBlank()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
@@ -530,7 +530,7 @@ private fun InputBar(
                 IconButton(onClick = onOpenReference) {
                     Box {
                         Icon(
-                            imageVector = Icons.Default.Checklist,
+                            imageVector = Icons.Outlined.Checklist,
                             contentDescription = "选择参考笔记",
                             tint = if (reference.isEmpty) {
                                 MaterialTheme.colorScheme.onSurfaceVariant
@@ -554,7 +554,7 @@ private fun InputBar(
                     enabled = sending || value.isNotBlank()
                 ) {
                     Icon(
-                        imageVector = if (sending) Icons.Default.Stop else Icons.Default.Send,
+                        imageVector = if (sending) Icons.Outlined.Stop else Icons.Outlined.Send,
                         contentDescription = if (sending) "停止" else "发送"
                     )
                 }
@@ -597,12 +597,12 @@ private fun ReferencePicker(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (openedFolder != null) {
                 IconButton(onClick = { openedFolder = null }) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "返回分类")
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回分类")
                 }
             }
             Text(
@@ -661,7 +661,7 @@ private fun ReferencePicker(
                     text = "这个分类里还没有笔记。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(20.dp)
+                    modifier = Modifier.padding(16.dp)
                 )
             } else {
                 LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
@@ -735,7 +735,7 @@ private fun FolderPickRow(
             )
         }
         IconButton(onClick = onOpen) {
-            Icon(Icons.Default.ChevronRight, contentDescription = "查看这个分类里的笔记")
+            Icon(Icons.Outlined.ChevronRight, contentDescription = "查看这个分类里的笔记")
         }
     }
 }
@@ -751,7 +751,7 @@ private fun NotePickRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onToggle() }
-            .padding(start = 20.dp, end = 16.dp, top = 2.dp, bottom = 2.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Checkbox(checked = checked, onCheckedChange = { onToggle() })

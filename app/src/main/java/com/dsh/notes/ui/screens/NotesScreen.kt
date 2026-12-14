@@ -27,22 +27,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DriveFileMove
-import androidx.compose.material.icons.filled.DriveFileRenameOutline
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.Inbox
-import androidx.compose.material.icons.filled.MergeType
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material.icons.filled.ViewList
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Clear
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.MergeType
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material.icons.outlined.ViewList
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Card
@@ -208,7 +208,7 @@ fun NotesScreen(
                     title = { Text("已选 ${selected.size} 条") },
                     navigationIcon = {
                         IconButton(onClick = { exitSelection() }) {
-                            Icon(Icons.Default.Close, contentDescription = "取消选择")
+                            Icon(Icons.Outlined.Close, contentDescription = "取消选择")
                         }
                     },
                     actions = {
@@ -221,7 +221,7 @@ fun NotesScreen(
                             },
                             enabled = selected.isNotEmpty()
                         ) {
-                            Icon(Icons.Default.Save, contentDescription = "保存为 Markdown")
+                            Icon(Icons.Outlined.Save, contentDescription = "保存为 Markdown")
                         }
                         IconButton(
                             onClick = {
@@ -229,7 +229,7 @@ fun NotesScreen(
                             },
                             enabled = selected.isNotEmpty()
                         ) {
-                            Icon(Icons.Default.DriveFileMove, contentDescription = "移到文件夹")
+                            Icon(Icons.Outlined.DriveFileMove, contentDescription = "移到文件夹")
                         }
                         IconButton(
                             onClick = {
@@ -240,13 +240,13 @@ fun NotesScreen(
                             },
                             enabled = selected.size >= 2 && mergeState == null
                         ) {
-                            Icon(Icons.Default.MergeType, contentDescription = "合并整理")
+                            Icon(Icons.Outlined.MergeType, contentDescription = "合并整理")
                         }
                         IconButton(
                             onClick = { showBulkDeleteDialog = true },
                             enabled = selected.isNotEmpty()
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = "删除所选")
+                            Icon(Icons.Outlined.Delete, contentDescription = "删除所选")
                         }
                     }
                 )
@@ -257,9 +257,9 @@ fun NotesScreen(
                         IconButton(onClick = { viewModel.setViewMode(viewMode.next()) }) {
                             Icon(
                                 imageVector = when (viewMode) {
-                                    NotesViewMode.LIST -> Icons.Default.ViewList
-                                    NotesViewMode.GRID -> Icons.Default.GridView
-                                    NotesViewMode.FOLDERS -> Icons.Default.Folder
+                                    NotesViewMode.LIST -> Icons.Outlined.ViewList
+                                    NotesViewMode.GRID -> Icons.Outlined.GridView
+                                    NotesViewMode.FOLDERS -> Icons.Outlined.Folder
                                 },
                                 contentDescription = "显示方式：${viewMode.label}（点击切换）"
                             )
@@ -267,7 +267,7 @@ fun NotesScreen(
                         ThemeToggleButton(themeMode = themeMode, onToggle = onToggleTheme)
                         Box {
                             IconButton(onClick = { showImportMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "导入 Markdown")
+                                Icon(Icons.Outlined.MoreVert, contentDescription = "导入 Markdown")
                             }
                             DropdownMenu(
                                 expanded = showImportMenu,
@@ -316,7 +316,7 @@ fun NotesScreen(
                     }
                     ExtendedFloatingActionButton(
                         onClick = { pickAudio.launch(arrayOf("audio/*")) },
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                        icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
                         text = { Text("导入音频") }
                     )
                 }
@@ -331,11 +331,11 @@ fun NotesScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 placeholder = { Text("搜索标题或内容") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
                     if (keyword.isNotEmpty()) {
                         IconButton(onClick = { viewModel.search("") }) {
-                            Icon(Icons.Default.Clear, contentDescription = "清空")
+                            Icon(Icons.Outlined.Clear, contentDescription = "清空")
                         }
                     }
                 },
@@ -390,7 +390,7 @@ fun NotesScreen(
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(items = notes, key = { it.id }) { note ->
                             val isOpen = openRowId == note.id
@@ -452,8 +452,8 @@ fun NotesScreen(
                         columns = GridCells.Adaptive(minSize = 104.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(items = notes, key = { it.id }) { note ->
                             NoteTile(
@@ -493,14 +493,14 @@ fun NotesScreen(
                         columns = GridCells.Adaptive(minSize = 150.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         item {
                             FolderTile(
                                 title = "未分类",
                                 count = unfiledCount,
-                                icon = Icons.Default.Inbox,
+                                icon = Icons.Outlined.Inbox,
                                 onClick = {
                                     viewModel.selectFolder(FolderFilter.Unfiled)
                                     viewModel.setViewMode(NotesViewMode.LIST)
@@ -511,7 +511,7 @@ fun NotesScreen(
                             FolderTile(
                                 title = folder.name,
                                 count = unfilteredNotes.count { it.folderId == folder.id },
-                                icon = Icons.Default.Folder,
+                                icon = Icons.Outlined.Folder,
                                 onClick = {
                                     viewModel.selectFolder(FolderFilter.In(folder.id))
                                     viewModel.setViewMode(NotesViewMode.LIST)
@@ -523,7 +523,7 @@ fun NotesScreen(
                             FolderTile(
                                 title = "新建文件夹",
                                 count = -1,
-                                icon = Icons.Default.Add,
+                                icon = Icons.Outlined.Add,
                                 onClick = {
                                     newFolderName = ""
                                     showNewFolderDialog = true
@@ -697,35 +697,35 @@ private fun swipeActionsFor(
 ): List<SwipeAction> = listOf(
     SwipeAction(
         label = "分类",
-        icon = Icons.Default.Folder,
-        container = MaterialTheme.colorScheme.secondaryContainer,
-        content = MaterialTheme.colorScheme.onSecondaryContainer,
+        icon = Icons.Outlined.Folder,
+        container = MaterialTheme.colorScheme.surfaceVariant,
+        content = MaterialTheme.colorScheme.onSurfaceVariant,
         onClick = requestMove
     ),
     SwipeAction(
         label = "改名",
-        icon = Icons.Default.DriveFileRenameOutline,
+        icon = Icons.Outlined.DriveFileRenameOutline,
         container = MaterialTheme.colorScheme.surfaceVariant,
         content = MaterialTheme.colorScheme.onSurfaceVariant,
         onClick = requestRename
     ),
     SwipeAction(
         label = "保存",
-        icon = Icons.Default.Save,
-        container = MaterialTheme.colorScheme.tertiaryContainer,
-        content = MaterialTheme.colorScheme.onTertiaryContainer,
+        icon = Icons.Outlined.Save,
+        container = MaterialTheme.colorScheme.surfaceVariant,
+        content = MaterialTheme.colorScheme.onSurfaceVariant,
         onClick = requestExport
     ),
     SwipeAction(
         label = "分享",
-        icon = Icons.Default.Share,
-        container = MaterialTheme.colorScheme.primaryContainer,
-        content = MaterialTheme.colorScheme.onPrimaryContainer,
+        icon = Icons.Outlined.Share,
+        container = MaterialTheme.colorScheme.surfaceVariant,
+        content = MaterialTheme.colorScheme.onSurfaceVariant,
         onClick = { NoteSharing.shareAsFile(context, note)?.let(onError) }
     ),
     SwipeAction(
         label = "删除",
-        icon = Icons.Default.Delete,
+        icon = Icons.Outlined.Delete,
         container = MaterialTheme.colorScheme.errorContainer,
         content = MaterialTheme.colorScheme.onErrorContainer,
         onClick = requestDelete
@@ -760,7 +760,7 @@ private fun FolderBar(
                 label = "新建",
                 selected = false,
                 onClick = onNewFolder,
-                leadingIcon = Icons.Default.Add
+                leadingIcon = Icons.Outlined.Add
             )
         }
         item {
@@ -801,12 +801,12 @@ private fun FolderChip(
         ),
         shape = RoundedCornerShape(8.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.secondaryContainer
+            MaterialTheme.colorScheme.primaryContainer
         } else {
             androidx.compose.ui.graphics.Color.Transparent
         },
         contentColor = if (selected) {
-            MaterialTheme.colorScheme.onSecondaryContainer
+            MaterialTheme.colorScheme.onPrimaryContainer
         } else {
             MaterialTheme.colorScheme.onSurface
         },
@@ -820,7 +820,7 @@ private fun FolderChip(
         )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (leadingIcon != null) {
@@ -847,14 +847,8 @@ private fun NoteTile(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    // 用 note.id 选一个稳定的底色，同一格每次渲染颜色都一样
-    val palette = listOf(
-        MaterialTheme.colorScheme.primaryContainer,
-        MaterialTheme.colorScheme.secondaryContainer,
-        MaterialTheme.colorScheme.tertiaryContainer,
-        MaterialTheme.colorScheme.surfaceVariant
-    )
-    val bg = palette[(note.id % palette.size).toInt()]
+    // 格子底色统一用中性表面：同一屏里不再按 id 轮换四种容器色
+    val bg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
 
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Card(
@@ -865,7 +859,7 @@ private fun NoteTile(
             shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(
                 containerColor = if (selected) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                    MaterialTheme.colorScheme.primaryContainer
                 } else {
                     bg
                 }
@@ -960,7 +954,7 @@ private fun FolderTile(
 @Composable
 private fun FolderPickRow(name: String, onClick: () -> Unit) {
     TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
+        Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.size(8.dp))
         Text(name)
     }
@@ -1017,7 +1011,7 @@ private fun ImportBanner(
                 }
                 if (!running) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Clear, contentDescription = "关闭")
+                        Icon(Icons.Outlined.Clear, contentDescription = "关闭")
                     }
                 }
             }
@@ -1043,7 +1037,7 @@ private fun EmptyNotes(hasKeyword: Boolean) {
             modifier = Modifier.padding(32.dp)
         ) {
             Icon(
-                imageVector = if (hasKeyword) Icons.Default.Search else Icons.Default.UploadFile,
+                imageVector = if (hasKeyword) Icons.Outlined.Search else Icons.Outlined.UploadFile,
                 contentDescription = null,
                 modifier = Modifier.size(56.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -1054,7 +1048,7 @@ private fun EmptyNotes(hasKeyword: Boolean) {
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Text(
                 text = if (hasKeyword) {
                     "换个关键词试试"
