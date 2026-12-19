@@ -114,6 +114,20 @@ const val GLASS_FROSTED = "frosted"
 /** 玻璃风格：液态玻璃（折射 + 色散 + 高光） */
 const val GLASS_LIQUID = "liquid"
 
+/** 悬浮球图案槽位。停止（转写整理中）没单独选图时沿用闲置那张。 */
+enum class FloatingBallSlot {
+    IDLE,
+    RECORDING,
+    STOPPED;
+
+    val label: String
+        get() = when (this) {
+            IDLE -> "闲置（没有录音）"
+            RECORDING -> "正在录音"
+            STOPPED -> "停止"
+        }
+}
+
 /** 录音 / 转写 / 整理的全部可调项 */
 data class AppSettings(
     // ---------- DeepSeek（笔记整理） ----------
@@ -170,14 +184,20 @@ data class AppSettings(
     /** 是否显示悬浮球（需要「显示在其他应用上层」权限） */
     val floatingBallEnabled: Boolean = false,
 
-    /** 悬浮球直径（dp） */
-    val floatingBallSizeDp: Int = 56,
+    /** 悬浮球直径（dp）。相较初版整体缩到 80%，范围 32~76，默认 45 */
+    val floatingBallSizeDp: Int = 45,
 
     /** 悬浮球不透明度 0.3 ~ 1.0 */
     val floatingBallAlpha: Float = 0.9f,
 
-    /** 自定义图案的文件路径；空表示用内置麦克风图标 */
+    /** 闲置状态的自定义图案；空表示用内置麦克风图标 */
     val floatingBallIconPath: String = "",
+
+    /** 正在录音状态的自定义图案；空表示用内置红底麦克风 */
+    val floatingBallRecordingIconPath: String = "",
+
+    /** 停止（转写整理中）状态的自定义图案；空则沿用闲置图案 */
+    val floatingBallStoppedIconPath: String = "",
 
     /** 云端转写的语言代码：zh / en / …；留空表示不发送该参数，交给服务端判断 */
     val cloudAsrLanguage: String = "zh",
@@ -295,9 +315,12 @@ class SettingsStore(private val context: Context) {
         val themeMode = stringPreferencesKey("theme_mode")
         val notesViewMode = stringPreferencesKey("notes_view_mode")
         val floatingBallEnabled = booleanPreferencesKey("floating_ball_enabled")
-        val floatingBallSize = stringPreferencesKey("floating_ball_size")
+        // v2：整体缩到原来的 80%（32~76 dp），旧 key 里存的是旧刻度，不沿用
+        val floatingBallSize = stringPreferencesKey("floating_ball_size_v2")
         val floatingBallAlpha = stringPreferencesKey("floating_ball_alpha")
         val floatingBallIconPath = stringPreferencesKey("floating_ball_icon_path")
+        val floatingBallRecordingIconPath = stringPreferencesKey("floating_ball_icon_recording_path")
+        val floatingBallStoppedIconPath = stringPreferencesKey("floating_ball_icon_stopped_path")
         val cloudAsrLanguage = stringPreferencesKey("cloud_asr_language")
         val experimentalGlass = booleanPreferencesKey("experimental_glass")
         val experimentalMotion = booleanPreferencesKey("experimental_motion")
@@ -356,9 +379,11 @@ class SettingsStore(private val context: Context) {
                 NotesViewMode.valueOf(prefs[Keys.notesViewMode] ?: NotesViewMode.LIST.name)
             }.getOrDefault(NotesViewMode.LIST),
             floatingBallEnabled = prefs[Keys.floatingBallEnabled] ?: false,
-            floatingBallSizeDp = (prefs[Keys.floatingBallSize] ?: "56").toIntOrNull() ?: 56,
+            floatingBallSizeDp = (prefs[Keys.floatingBallSize] ?: "45").toIntOrNull() ?: 45,
             floatingBallAlpha = (prefs[Keys.floatingBallAlpha] ?: "0.9").toFloatOrNull() ?: 0.9f,
             floatingBallIconPath = prefs[Keys.floatingBallIconPath] ?: "",
+            floatingBallRecordingIconPath = prefs[Keys.floatingBallRecordingIconPath] ?: "",
+            floatingBallStoppedIconPath = prefs[Keys.floatingBallStoppedIconPath] ?: "",
             cloudAsrLanguage = prefs[Keys.cloudAsrLanguage] ?: "zh",
             experimentalGlass = prefs[Keys.experimentalGlass] ?: true,
             experimentalMotion = prefs[Keys.experimentalMotion] ?: true,
@@ -439,7 +464,14 @@ class SettingsStore(private val context: Context) {
 
     suspend fun setFloatingBallAlpha(alpha: Float) = put(Keys.floatingBallAlpha, alpha.toString())
 
-    suspend fun setFloatingBallIconPath(path: String) = put(Keys.floatingBallIconPath, path)
+    suspend fun setFloatingBallIconPath(slot: FloatingBallSlot, path: String) = put(
+        when (slot) {
+            FloatingBallSlot.IDLE -> Keys.floatingBallIconPath
+            FloatingBallSlot.RECORDING -> Keys.floatingBallRecordingIconPath
+            FloatingBallSlot.STOPPED -> Keys.floatingBallStoppedIconPath
+        },
+        path
+    )
 
     suspend fun setCloudAsrLanguage(value: String) = put(Keys.cloudAsrLanguage, value.trim())
 

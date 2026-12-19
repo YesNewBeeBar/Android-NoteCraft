@@ -11,6 +11,7 @@ import com.dsh.notes.audio.TtsModelManager
 import com.dsh.notes.data.AppSettings
 import com.dsh.notes.data.AsrEngine
 import com.dsh.notes.data.CryptoUtils
+import com.dsh.notes.data.FloatingBallSlot
 import com.dsh.notes.util.CacheManager
 import com.dsh.notes.util.CacheUsage
 import com.dsh.notes.util.formatSize
@@ -177,8 +178,10 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     /** 恢复默认：图案、大小、不透明度一起回去 */
     fun resetFloatingBall() {
         viewModelScope.launch {
-            runCatching { File(container.context.filesDir, FLOATING_ICON_NAME).delete() }
-            container.settings.setFloatingBallIconPath("")
+            FloatingBallSlot.entries.forEach { slot ->
+                runCatching { File(container.context.filesDir, iconName(slot)).delete() }
+                container.settings.setFloatingBallIconPath(slot, "")
+            }
             container.settings.setFloatingBallSize(DEFAULT_BALL_SIZE)
             container.settings.setFloatingBallAlpha(DEFAULT_BALL_ALPHA)
             refreshBallIfEnabled(sizeDp = DEFAULT_BALL_SIZE, alpha = DEFAULT_BALL_ALPHA)
@@ -195,16 +198,20 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    /** 相册里挑的图存进 App 私有目录，只留一张，避免越攒越多 */
-    fun setFloatingBallIcon(uri: Uri) {
+    /**
+     * 相册里挑的图存进 App 私有目录，按状态各留一张。
+     *
+     * 每个槽位固定文件名，换图直接覆盖，不会越攒越多。
+     */
+    fun setFloatingBallIcon(slot: FloatingBallSlot, uri: Uri) {
         viewModelScope.launch {
             try {
-                val target = File(container.context.filesDir, FLOATING_ICON_NAME)
+                val target = File(container.context.filesDir, iconName(slot))
                 container.context.contentResolver.openInputStream(uri)?.use { input ->
                     target.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw IllegalStateException("读不到这张图")
 
-                container.settings.setFloatingBallIconPath(target.absolutePath)
+                container.settings.setFloatingBallIconPath(slot, target.absolutePath)
                 refreshBallIfEnabled()
             } catch (error: Exception) {
                 _message.value = error.message ?: "设置图案失败"
@@ -212,9 +219,26 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** 清除某个状态的图案，让它退回内置图标（停止槽位退回闲置图案） */
+    fun clearFloatingBallIcon(slot: FloatingBallSlot) {
+        viewModelScope.launch {
+            runCatching { File(container.context.filesDir, iconName(slot)).delete() }
+            container.settings.setFloatingBallIconPath(slot, "")
+            refreshBallIfEnabled()
+        }
+    }
+
+    private fun iconName(slot: FloatingBallSlot): String = when (slot) {
+        FloatingBallSlot.IDLE -> FLOATING_ICON_NAME
+        FloatingBallSlot.RECORDING -> FLOATING_ICON_RECORDING_NAME
+        FloatingBallSlot.STOPPED -> FLOATING_ICON_STOPPED_NAME
+    }
+
     companion object {
         private const val FLOATING_ICON_NAME = "floating_ball_icon.png"
-        private const val DEFAULT_BALL_SIZE = 56
+        private const val FLOATING_ICON_RECORDING_NAME = "floating_ball_icon_recording.png"
+        private const val FLOATING_ICON_STOPPED_NAME = "floating_ball_icon_stopped.png"
+        private const val DEFAULT_BALL_SIZE = 45
         private const val DEFAULT_BALL_ALPHA = 0.9f
     }
 

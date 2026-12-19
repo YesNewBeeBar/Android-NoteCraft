@@ -1,6 +1,7 @@
 package com.dsh.notes.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -52,18 +55,22 @@ import com.dsh.notes.ui.NoteCraftViewModelFactory
 import com.dsh.notes.ui.SettingsViewModel
 import com.dsh.notes.util.copyToClipboard
 
+/** 自定义提示词页的两个入口分组：笔记整理 / 音频转写 */
+enum class PromptSection(val title: String) {
+    NOTES("笔记整理"),
+    ASR("音频转写")
+}
+
 /**
- * 提示词页（设置页右上角进入）。
+ * 提示词页：从哪个胶囊进来就只看那一组。
  *
- * 刻意把两套提示词放在同一页但分成两块，因为它们的机制完全不同：
- *  - 上面是**转写提示词**：本质是给 Whisper 的「术语线索」，很短，影响听写准确率；
- *  - 下面是**整理提示词**：真正的系统指令，较长，决定笔记长什么样。
- *
- * 用户很容易把两者当成一回事，所以每块都写了用途说明、长度建议和内置默认全文。
+ * 这两套机制本来就不同：转写提示词是给识别模型的「术语线索」，
+ * 整理提示词是决定笔记长什么样的系统指令。放在同一页时用户很容易
+ * 把两者当成一回事，所以按入口拆开，各自只展示本组的设置。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PromptSettingsScreen(
+    section: PromptSection,
     viewModelFactory: NoteCraftViewModelFactory,
     onBack: () -> Unit
 ) {
@@ -79,176 +86,196 @@ fun PromptSettingsScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("提示词") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
-                    }
-                }
-            )
-        },
-        snackbarHost = { SnackbarHost(snackbar) }
-    ) { padding ->
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp)
         ) {
+            Spacer(Modifier.height(24.dp))
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = when (section) {
+                    PromptSection.NOTES -> "笔记整理提示词"
+                    PromptSection.ASR -> "音频转写提示词"
+                },
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onBackground
+            )
             Spacer(Modifier.height(8.dp))
+            Text(
+                text = when (section) {
+                    PromptSection.NOTES -> "决定转写后的文字被整理成什么结构。只显示「笔记整理」这一组。"
+                    PromptSection.ASR -> "给转写模型的术语线索，减少专有名词听错。只显示「音频转写」这一组。"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
 
-            // ==================== 转写提示词 ====================
-            SectionCard(
-                icon = Icons.Outlined.Mic,
-                title = "转写提示词",
-                subtitle = "给转写模型的「术语线索」，不是命令。用来减少专有名词听错"
-            ) {
-                Text(
-                    text = "怎么写才有用：列出这段录音里可能出现的专业词、人名、缩写、英文词，" +
-                        "例如「涉及 Kotlin、Compose、Room、协程」。模型会把它当上下文参考。\n" +
-                        "写「请认真转写」这类话没有作用。建议 50 字以内。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-
-                DraftTextField(
-                    label = "术语线索（留空则用内置默认）",
-                    placeholder = viewModel.defaultAsrPrompt,
-                    externalValue = settings.asrPrompt,
-                    minLines = 3,
-                    onSave = viewModel::setAsrPrompt,
-                    onFillDefault = { viewModel.setAsrPrompt("") }
-                )
-
-                InfoLine("内置默认：${viewModel.defaultAsrPrompt}")
-                InfoLine("不是所有转写服务商都支持这个参数，不支持的会直接忽略它（不影响转写本身）。")
-            }
-
-            // ==================== 整理提示词 ====================
-            SectionCard(
-                icon = Icons.Outlined.AutoAwesome,
-                title = "整理提示词",
-                subtitle = "真正的系统指令，决定转写文字被整理成什么样子"
-            ) {
-                Text(
-                    text = "当前生效：${viewModel.activePromptSource(settings)}\n" +
-                        "优先级：你手写的内容 > 选中的模板 > 内置默认。\n" +
-                        "无论写什么，App 都会自动附加 JSON 字段约定（标题/摘要/要点/待办/标签/正文），" +
-                        "所以不用自己操心输出格式。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "模板库（点一下套用，再点一下取消）",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    viewModel.templates.take(2).forEach { template ->
-                        FilterChip(
-                            selected = settings.activePromptTemplate == template.id,
-                            onClick = { viewModel.selectTemplate(template.id) },
-                            label = { Text(template.name) }
+            when (section) {
+                PromptSection.ASR -> {
+                    SectionCard(
+                        icon = Icons.Outlined.Mic,
+                        title = "转写提示词",
+                        subtitle = "给转写模型的「术语线索」，不是命令。用来减少专有名词听错"
+                    ) {
+                        Text(
+                            text = "怎么写才有用：列出这段录音里可能出现的专业词、人名、缩写、英文词，" +
+                                "例如「涉及 Kotlin、Compose、Room、协程」。模型会把它当上下文参考。\n" +
+                                "写「请认真转写」这类话没有作用。建议 50 字以内。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    viewModel.templates.drop(2).forEach { template ->
-                        FilterChip(
-                            selected = settings.activePromptTemplate == template.id,
-                            onClick = { viewModel.selectTemplate(template.id) },
-                            label = { Text(template.name) }
+                        Spacer(Modifier.height(12.dp))
+
+                        DraftTextField(
+                            label = "术语线索（留空则用内置默认）",
+                            placeholder = viewModel.defaultAsrPrompt,
+                            externalValue = settings.asrPrompt,
+                            minLines = 3,
+                            onSave = viewModel::setAsrPrompt,
+                            onFillDefault = { viewModel.setAsrPrompt("") }
                         )
+
+                        InfoLine("内置默认：${viewModel.defaultAsrPrompt}")
+                        InfoLine("不是所有转写服务商都支持这个参数，不支持的会直接忽略它（不影响转写本身）。")
                     }
                 }
 
-                // 选中的模板内容摊开给用户看，别让他猜
-                TemplateDetail(settings.activePromptTemplate, viewModel)
+                PromptSection.NOTES -> {
+                    SectionCard(
+                        icon = Icons.Outlined.AutoAwesome,
+                        title = "整理提示词",
+                        subtitle = "真正的系统指令，决定转写文字被整理成什么样子"
+                    ) {
+                        Text(
+                            text = "当前生效：${viewModel.activePromptSource(settings)}\n" +
+                                "优先级：你手写的内容 > 选中的模板 > 内置默认。\n" +
+                                "无论写什么，App 都会自动附加 JSON 字段约定（标题/摘要/要点/待办/标签/正文），" +
+                                "所以不用自己操心输出格式。",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
 
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Spacer(Modifier.height(16.dp))
-
-                DraftTextField(
-                    label = "自定义整理要求（留空则用模板或内置默认）",
-                    placeholder = "例如：按课堂板书的结构整理；保留所有公式；用简体中文",
-                    externalValue = settings.customSystemPrompt,
-                    minLines = 8,
-                    onSave = viewModel::setOrganizePrompt,
-                    onFillDefault = { viewModel.setOrganizePrompt("") }
-                )
-
-                InfoLine("手写内容一旦保存就会覆盖模板选择；想回到模板，把这里清空再保存。")
-            }
-
-            // ==================== 内置默认全文 ====================
-            SectionCard(
-                icon = Icons.Outlined.Restore,
-                title = "内置默认整理提示词（全文）",
-                subtitle = "想改就整段复制走，改成自己的版本"
-            ) {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                    )
-                ) {
-                    Column {
-                        // 右上角复制：整段提示词经常要拷出去改
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 12.dp, end = 4.dp, top = 2.dp),
-                            horizontalArrangement = Arrangement.End
-                        ) {
-                            val context = LocalContext.current
-                            TextButton(
-                                onClick = {
-                                    copyToClipboard(context, "提示词", viewModel.defaultSystemPrompt)
-                                },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.ContentCopy,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(14.dp)
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            text = "模板库（点一下套用，再点一下取消）",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            viewModel.templates.take(2).forEach { template ->
+                                FilterChip(
+                                    selected = settings.activePromptTemplate == template.id,
+                                    onClick = { viewModel.selectTemplate(template.id) },
+                                    label = { Text(template.name) }
                                 )
-                                Spacer(Modifier.width(4.dp))
-                                Text("复制", style = MaterialTheme.typography.labelSmall)
                             }
                         }
-                        Text(
-                            text = viewModel.defaultSystemPrompt,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            viewModel.templates.drop(2).forEach { template ->
+                                FilterChip(
+                                    selected = settings.activePromptTemplate == template.id,
+                                    onClick = { viewModel.selectTemplate(template.id) },
+                                    label = { Text(template.name) }
+                                )
+                            }
+                        }
+
+                        TemplateDetail(settings.activePromptTemplate, viewModel)
+
+                        Spacer(Modifier.height(16.dp))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(16.dp))
+
+                        DraftTextField(
+                            label = "自定义整理要求（留空则用模板或内置默认）",
+                            placeholder = "例如：按课堂板书的结构整理；保留所有公式；用简体中文",
+                            externalValue = settings.customSystemPrompt,
+                            minLines = 8,
+                            onSave = viewModel::setOrganizePrompt,
+                            onFillDefault = { viewModel.setOrganizePrompt("") }
                         )
+
+                        InfoLine("手写内容一旦保存就会覆盖模板选择；想回到模板，把这里清空再保存。")
                     }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    TextButton(
-                        onClick = { viewModel.setOrganizePrompt(viewModel.defaultSystemPrompt) }
-                    ) { Text("用这份内置默认作为我的自定义") }
+
+                    SectionCard(
+                        icon = Icons.Outlined.Restore,
+                        title = "内置默认整理提示词（全文）",
+                        subtitle = "想改就整段复制走，改成自己的版本"
+                    ) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                            )
+                        ) {
+                            Column {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 4.dp, top = 2.dp),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    val context = LocalContext.current
+                                    TextButton(
+                                        onClick = {
+                                            copyToClipboard(context, "提示词", viewModel.defaultSystemPrompt)
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.ContentCopy,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("复制", style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                Text(
+                                    text = viewModel.defaultSystemPrompt,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = { viewModel.setOrganizePrompt(viewModel.defaultSystemPrompt) }
+                            ) { Text("用这份内置默认作为我的自定义") }
+                        }
+                    }
                 }
             }
 
             Spacer(Modifier.height(40.dp))
         }
+
+        SnackbarHost(
+            hostState = snackbar,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }
 
@@ -362,9 +389,9 @@ private fun SectionCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         )
     ) {
         Column(modifier = Modifier.padding(16.dp)) {

@@ -103,6 +103,7 @@ import com.dsh.notes.data.TTS_LOCAL
 import com.dsh.notes.data.TTS_SYSTEM
 import com.dsh.notes.data.ConfigField
 import com.dsh.notes.data.ConfigValidator
+import com.dsh.notes.data.FloatingBallSlot
 import com.dsh.notes.data.GLASS_FROSTED
 import com.dsh.notes.data.GLASS_LIQUID
 import com.dsh.notes.data.StorageFormat
@@ -132,7 +133,7 @@ fun SettingsScreen(
     onToggleTheme: () -> Unit,
     /** 从录音页被拦下时带过来的区块（deepseek / asr）；平时是空串 */
     focusArea: String = "",
-    onOpenPrompts: () -> Unit,
+    onOpenPrompts: (PromptSection) -> Unit,
     onOpenAbout: () -> Unit = {}
 ) {
     val viewModel: SettingsViewModel = viewModel(factory = viewModelFactory)
@@ -187,10 +188,12 @@ fun SettingsScreen(
         }
     }
 
+    // 相册选图回来要知道是给哪个状态选的
+    var pendingIconSlot by remember { mutableStateOf(FloatingBallSlot.IDLE) }
     val pickBubbleIcon = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
     ) { uri ->
-        uri?.let { viewModel.setFloatingBallIcon(it) }
+        uri?.let { viewModel.setFloatingBallIcon(pendingIconSlot, it) }
     }
 
     // 配置体检：哪个框有问题就标红并说明原因。用的是和录音页同一份判定，
@@ -375,7 +378,7 @@ fun SettingsScreen(
                             )
 
                             OutlinedButton(
-                                onClick = onOpenPrompts,
+                                onClick = { onOpenPrompts(PromptSection.NOTES) },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(
@@ -563,6 +566,19 @@ fun SettingsScreen(
                                     steps = 3,
                                     onChange = { viewModel.setLiveCaptionChunk(it.toInt()) }
                                 )
+                            }
+
+                            OutlinedButton(
+                                onClick = { onOpenPrompts(PromptSection.ASR) },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    Icons.Outlined.AutoAwesome,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.size(6.dp))
+                                Text("自定义提示词与模板库")
                             }
                         }
 
@@ -976,7 +992,7 @@ fun SettingsScreen(
                         onValueChangeFinished = {
                             viewModel.setFloatingBallSize(sizePreview.roundToInt())
                         },
-                        valueRange = 40f..96f,
+                        valueRange = 32f..76f,
                         steps = 6
                     )
 
@@ -1003,25 +1019,99 @@ fun SettingsScreen(
                         valueRange = 0.3f..1f
                     )
 
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { pickBubbleIcon.launch("image/*") }) {
-                            Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(6.dp))
-                            Text("从相册选图案")
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "从相册选图案",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "「闲置」和「正在录音」各选一张；「停止」不选，就沿用闲置那张。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
+                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)) {
+                            FloatingBallSlot.entries.forEachIndexed { index, slot ->
+                                val iconPath = when (slot) {
+                                    FloatingBallSlot.IDLE -> settings.floatingBallIconPath
+                                    FloatingBallSlot.RECORDING -> settings.floatingBallRecordingIconPath
+                                    FloatingBallSlot.STOPPED -> settings.floatingBallStoppedIconPath
+                                }
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = slot.label,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = when {
+                                                slot == FloatingBallSlot.STOPPED && iconPath.isBlank() ->
+                                                    "未选择，沿用「闲置」图案"
+                                                iconPath.isNotBlank() -> "已选择"
+                                                slot == FloatingBallSlot.RECORDING ->
+                                                    "未选择，使用内置红底麦克风"
+                                                else -> "未选择，使用内置麦克风"
+                                            },
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (iconPath.isNotBlank()) {
+                                        TextButton(
+                                            onClick = { viewModel.clearFloatingBallIcon(slot) }
+                                        ) { Text("清除") }
+                                    }
+                                    TextButton(
+                                        onClick = {
+                                            pendingIconSlot = slot
+                                            pickBubbleIcon.launch("image/*")
+                                        }
+                                    ) {
+                                        Icon(
+                                            Icons.Outlined.Image,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.size(4.dp))
+                                        Text(if (iconPath.isBlank()) "选择" else "更换")
+                                    }
+                                }
+                            }
                         }
-                        Spacer(Modifier.size(8.dp))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "「恢复默认」会把图案、大小、不透明度一起还原。图案会被裁成圆形。",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
                         TextButton(onClick = viewModel::resetFloatingBall) {
                             Text("恢复默认")
                         }
                     }
-                    Text(
-                        text = "「恢复默认」会把图案、大小、不透明度一起还原。" +
-                            "图案会被裁成圆形，不选的话用内置的麦克风图标。",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
                 }
             }
 

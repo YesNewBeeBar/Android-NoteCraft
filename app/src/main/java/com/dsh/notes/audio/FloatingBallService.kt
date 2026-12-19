@@ -97,25 +97,32 @@ class FloatingBallService : Service() {
     private var panelOnRight = true
 
     /** 当前已经应用到视图上的值，预览时以它为基准，避免每次去磁盘读设置 */
-    private var appliedSizeDp = 56
+    private var appliedSizeDp = 45
     private var appliedAlpha = 0.9f
 
+    /** 三个状态的图案路径：闲置 / 正在录音 / 停止（转写整理中） */
+    private var idleIconPath = ""
+    private var recordingIconPath = ""
+    private var stoppedIconPath = ""
+
     /**
-     * 悬浮球实际画出来的大小，比设置值小一圈。
+     * 悬浮球实际画出来的大小，比设置里的数字小一圈。
      *
-     * 设置里的数字是「直径」的语义，但圆形的视觉重量比同尺寸的方形大得多，
-     * 按原值画会显得笨重；这里统一收 0.86，设置项的含义不变。
+     * 设置范围 32~76 是旧范围 40~96 的 80%，实际直径上限 46 也约是旧上限
+     * 57 的 80%。默认 45 时画出来是 40dp（原来 56 画 50dp）。
      */
     private fun scaledSizeDp(): Int =
-        // 上限收到 64：设置拉到最大时那颗球会大得像块膏药，参考实现里它只有屏幕宽度的
-        // 一小块。这里把实际尺寸和设置值解耦，设置只负责「相对大小」的意图。
-        (appliedSizeDp.coerceAtMost(64) * 0.9f).toInt().coerceAtLeast(30)
+        (appliedSizeDp.coerceIn(32, 76) * 0.9f).toInt().coerceAtMost(46).coerceAtLeast(28)
 
     /** 录音时的呼吸动画 */
     private var pulse: android.animation.ObjectAnimator? = null
 
-    /** 自定义图案的文件修改时间；0 表示当前是内置麦克风图标 */
+    /** 当前加载的自定义图案路径与修改时间；path 为空表示当前是内置麦克风图标 */
+    private var loadedIconPath = ""
     private var loadedIconStamp = 0L
+
+    /** 当前内置图案用的底色资源，避免状态没变时反复 setBackgroundResource */
+    private var builtInBackground = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -155,16 +162,9 @@ class FloatingBallService : Service() {
                     } else {
                         applyInPlace(size, alpha)
                     }
-                    // 图案可能变了：只有这次带了新路径才重载，不做时间戳推断
-                    val path = base.floatingBallIconPath
-                    if (ball != null && (path.isBlank() || File(path).lastModified() != loadedIconStamp)) {
-                        if (!loadCustomIcon(path)) {
-                            ball?.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                            ball?.clipToOutline = false
-                            ball?.setImageResource(R.drawable.ic_bubble_mic)
-                            loadedIconStamp = 0L
-                        }
-                    }
+                    applyIconPaths(base)
+                    // 图案或状态可能变了；按当前录音阶段挑对应状态的那张
+                    applyIconFor(RecordingService.state.value)
                     if (expanded) expand()
                 }
                 return START_STICKY
@@ -204,9 +204,9 @@ class FloatingBallService : Service() {
 
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        appliedSizeDp = (settings?.floatingBallSizeDp ?: 56).coerceIn(40, 96)
+        appliedSizeDp = (settings?.floatingBallSizeDp ?: 45).coerceIn(32, 76)
         appliedAlpha = (settings?.floatingBallAlpha ?: 0.9f).coerceIn(0.3f, 1f)
-        val iconPath = settings?.floatingBallIconPath.orEmpty()
+        applyIconPaths(settings)
 
         val sizePx = dp(scaledSizeDp())
         val view = ImageView(this).apply {
@@ -245,12 +245,8 @@ class FloatingBallService : Service() {
         ball = view
         ballParams = layoutParams
 
-        if (iconPath.isNotBlank() && loadCustomIcon(iconPath)) {
-            loadedIconStamp = File(iconPath).lastModified()
-        } else {
-            view.setImageResource(R.drawable.ic_bubble_mic)
-            loadedIconStamp = 0L
-        }
+        // 先按当前录音阶段放上对应图案（闲置 / 录音 / 停止）
+        applyIconFor(RecordingService.state.value)
 
         observeState()
         observeAppVisibility()
@@ -517,7 +513,9 @@ class FloatingBallService : Service() {
         ballParams = null
         panel = null
         panelParams = null
+        loadedIconPath = ""
         loadedIconStamp = 0L
+        builtInBackground = 0
     }
 
     /** 拖动移动；轻点展开 / 收起操作条。只拖球那个窗口，操作条不会被拖着走 */
@@ -583,7 +581,7 @@ class FloatingBallService : Service() {
 
     private fun applyInPlace(sizeDp: Int, alpha: Float) {
         val ballView = ball ?: return
-        appliedSizeDp = sizeDp.coerceIn(40, 96)
+        appliedSizeDp = sizeDp.coerceIn(32, 76)
         appliedAlpha = alpha.coerceIn(0.3f, 1f)
 
         val sizePx = dp(scaledSizeDp())
@@ -600,25 +598,61 @@ class FloatingBallService : Service() {
         if (!collapsing && !revealPending) panel?.alpha = appliedAlpha
     }
 
+    private fun applyIconPaths(settings: AppSettings?) {
+        idleIconPath = settings?.floatingBallIconPath.orEmpty()
+        recordingIconPath = settings?.floatingBallRecordingIconPath.orEmpty()
+        stoppedIconPath = settings?.floatingBallStoppedIconPath.orEmpty()
+    }
+
     private fun observeState() {
         stateJob?.cancel()
         stateJob = scope.launch {
             RecordingService.state.collect { state ->
                 applyStateToButtons(state)
-                // 录音中把默认皮肤染红。用相册自定义图案的不染色
                 updatePulse(state.phase == RecorderPhase.RECORDING)
-
-                if (loadedIconStamp == 0L) {
-                    ball?.setBackgroundResource(
-                        if (state.phase == RecorderPhase.RECORDING) {
-                            R.drawable.bg_bubble_recording
-                        } else {
-                            R.drawable.bg_bubble
-                        }
-                    )
-                }
+                applyIconFor(state)
             }
         }
+    }
+
+    /**
+     * 按当前录音阶段换图：
+     *  · 正在录音 / 暂停 → 录音图案（没选则内置红底麦克风）
+     *  · 停止（转写整理中）→ 停止图案；没选就沿用闲置那张
+     *  · 闲置 → 闲置图案（没选则内置青绿麦克风）
+     */
+    private fun applyIconFor(state: RecorderState) {
+        val view = ball ?: return
+        val phase = state.phase
+        val recording = phase == RecorderPhase.RECORDING || phase == RecorderPhase.PAUSED
+        val path = when {
+            recording -> recordingIconPath
+            phase == RecorderPhase.PROCESSING -> stoppedIconPath.ifBlank { idleIconPath }
+            else -> idleIconPath
+        }.trim()
+
+        if (path.isNotBlank() && File(path).exists()) {
+            val stamp = File(path).lastModified()
+            if (loadedIconPath == path && loadedIconStamp == stamp) return
+            if (loadCustomIcon(path)) {
+                view.setBackgroundResource(R.drawable.bg_bubble)
+                builtInBackground = 0
+                loadedIconPath = path
+                loadedIconStamp = stamp
+                return
+            }
+        }
+
+        val background = if (recording) R.drawable.bg_bubble_recording else R.drawable.bg_bubble
+        if (loadedIconPath.isEmpty() && builtInBackground == background) return
+        loadedIconPath = ""
+        loadedIconStamp = 0L
+        builtInBackground = background
+        view.setImageResource(R.drawable.ic_bubble_mic)
+        view.scaleType = ImageView.ScaleType.CENTER_INSIDE
+        view.clipToOutline = false
+        view.outlineProvider = ViewOutlineProvider.BACKGROUND
+        view.setBackgroundResource(background)
     }
 
     private fun applyStateToButtons(state: RecorderState) {
@@ -653,7 +687,7 @@ class FloatingBallService : Service() {
 
     private fun loadCustomIcon(path: String): Boolean {
         if (path.isBlank() || !File(path).exists()) return false
-        val bitmap = decodeScaled(path, dp(appliedSizeDp).coerceAtLeast(48)) ?: return false
+        val bitmap = decodeScaled(path, dp(scaledSizeDp()).coerceAtLeast(48)) ?: return false
         val view = ball ?: return false
         view.setImageBitmap(bitmap)
         view.scaleType = ImageView.ScaleType.CENTER_CROP

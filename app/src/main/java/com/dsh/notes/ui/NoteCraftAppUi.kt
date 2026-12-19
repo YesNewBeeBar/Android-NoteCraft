@@ -19,6 +19,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
@@ -83,24 +85,26 @@ import androidx.navigation.navArgument
 import com.dsh.notes.data.GLASS_LIQUID
 import com.dsh.notes.ui.components.CaptureBackdropEffect
 import com.dsh.notes.ui.components.UpdateDialog
-import com.dsh.notes.ui.components.backdropGlass
 import com.dsh.notes.ui.components.captureBackdrop
-import com.dsh.notes.ui.components.rememberRefractionEffect
-import com.dsh.notes.ui.components.liquidGlassBackground
+import com.dsh.notes.ui.components.qyinGlassSurface
 import com.dsh.notes.ui.components.rememberBackdropState
-import com.dsh.notes.ui.components.rememberLiquidGlassBrush
+import com.dsh.notes.ui.components.rememberQyinBackdrop
+import com.dsh.notes.ui.components.rememberQyinGlassLens
+import com.dsh.notes.ui.components.rememberQyinGlassStyle
+import com.qyin.liquidglass.GlassLens
 import com.dsh.notes.ui.screens.FishAiScreen
 import com.dsh.notes.ui.screens.NoteDetailScreen
 import com.dsh.notes.ui.screens.NotesScreen
 import com.dsh.notes.ui.screens.AboutScreen
+import com.dsh.notes.ui.screens.PromptSection
 import com.dsh.notes.ui.screens.PromptSettingsScreen
 import com.dsh.notes.ui.screens.RecordingScreen
 import com.dsh.notes.ui.screens.SettingsScreen
 import com.dsh.notes.ui.theme.NoteCraftTheme
 import com.dsh.notes.util.WebLinks
 
-/** 提示词页不在底部导航里，从设置页右上角进入 */
-private const val ROUTE_PROMPTS = "prompts"
+/** 提示词页：从哪个服务胶囊进来就只看那一组（notes / asr） */
+private const val ROUTE_PROMPTS = "prompts/{section}"
 
 /** 关于页；从设置页进入，独立整页 */
 private const val ROUTE_ABOUT = "about"
@@ -179,8 +183,31 @@ fun NoteCraftApp(
             }
         }
 
-        // 底栏背后的画面：内容录进 GraphicsLayer，底栏用 RenderEffect 实时模糊它
+        /*
+         * 底栏和拖动球用青音液态玻璃的 GlassLens（MIT）来画：
+         * 先让页面内容录进 GraphicsLayer，再截成位图作为镜片的「背后场景」。
+         * 着色器会真的沿边缘弯折取样（Android 13+ 走 AGSL，旧系统走网格形变）。
+         */
         val backdrop = rememberBackdropState()
+        val hostActivity = remember(context) {
+            generateSequence<android.content.Context>(context) { current ->
+                (current as? android.content.ContextWrapper)?.baseContext
+            }.firstOrNull { it is android.app.Activity } as? android.app.Activity
+        }
+        if (settings.experimentalGlass) {
+            CaptureBackdropEffect(
+                state = backdrop,
+                key = settings.experimentalGlass,
+                activity = hostActivity
+            )
+        }
+        val barLens = rememberQyinGlassLens()
+        val ballLens = rememberQyinGlassLens()
+        val qyinStyle = rememberQyinGlassStyle(
+            liquid = settings.glassStyle == GLASS_LIQUID,
+            accent = MaterialTheme.colorScheme.primary.toArgb(),
+            foreground = MaterialTheme.colorScheme.onSurface.toArgb()
+        )
 
         // 拖动选择：按住底栏，出现一个玻璃球跟着手指走，
         // 球罩住哪个 tab，松手就切到哪个。让手势方向和「看到的东西」一致。
@@ -188,33 +215,17 @@ fun NoteCraftApp(
         var lensX by remember { mutableFloatStateOf(0f) }
 
         Box(modifier = Modifier.fillMaxSize()) {
-            // 玻璃配色先取出来：drawBehind 里不能调用 @Composable
             val isLiquid = settings.glassStyle == GLASS_LIQUID
             val density = LocalDensity.current
-            // 兜底底色：液态玻璃就算着色器没跑起来，也必须透（低不透明度），
-            // 不能是一块实心黑 —— 那是之前「太黑」的根源。
-            // 用 onSurface 而不是 surface：暗色主题里它是白色，
-            // 玻璃才会比背后亮一点、像玻璃；用 surface 永远是一层更深的黑。
-            val scrimAlpha = if (isLiquid) 0.10f else 0.55f
-            val glassTop = MaterialTheme.colorScheme.onSurface.copy(alpha = scrimAlpha * 0.5f)
-            val glassBottom = MaterialTheme.colorScheme.onSurface.copy(alpha = scrimAlpha)
+            // 特殊效果关闭时球仍然出现（它是横滑指示器），用这层对比色当实心圆
             val glassEdge = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
-
-            // 两种玻璃走同一个着色器，只换参数：
-            //   毛玻璃 = 大模糊 + 几乎不透明，看不出背后的细节
-            //   液态玻璃 = 小模糊 + 折射 + 高光，能认出背后的形状
-            val glassTint = if (isLiquid) {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
-            } else {
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
-            }
 
             // 底栏在快照里的位置和尺寸（像素）
             var barLeftPx by remember { mutableFloatStateOf(0f) }
             var barTopPx by remember { mutableFloatStateOf(0f) }
             var barSize by remember { mutableStateOf(Size.Zero) }
-            val barCorner = 30.dp
-            val barShape = remember(barCorner) { RoundedCornerShape(barCorner) }
+            val barShape = remember { RoundedCornerShape(50) }
+            val barBackdrop = rememberQyinBackdrop(backdrop, barLeftPx, barTopPx)
 
             // 拖动时那颗玻璃球：参数更「水」，边缘折射更强，罩住谁就切谁
             val lensRadiusPx = with(density) { 34.dp.toPx() }
@@ -327,13 +338,27 @@ fun NoteCraftApp(
                             themeMode = settings.themeMode,
                             onToggleTheme = onToggleTheme,
                             focusArea = entry.arguments?.getString("focus").orEmpty(),
-                            onOpenPrompts = { navController.navigate(ROUTE_PROMPTS) },
+                            onOpenPrompts = { section ->
+                                navController.navigate("prompts/${section.name}")
+                            },
                             onOpenAbout = { navController.navigate(ROUTE_ABOUT) }
                         )
                     }
 
-                    composable(ROUTE_PROMPTS) {
+                    composable(
+                        route = ROUTE_PROMPTS,
+                        arguments = listOf(
+                            navArgument("section") {
+                                type = NavType.StringType
+                                defaultValue = PromptSection.NOTES.name
+                            }
+                        )
+                    ) { entry ->
+                        val section = runCatching {
+                            PromptSection.valueOf(entry.arguments?.getString("section").orEmpty())
+                        }.getOrDefault(PromptSection.NOTES)
                         PromptSettingsScreen(
+                            section = section,
                             viewModelFactory = viewModelFactory,
                             onBack = { navController.popBackStack() }
                         )
@@ -420,20 +445,11 @@ fun NoteCraftApp(
                             }
                             .then(
                                 if (settings.experimentalGlass) {
-                                    Modifier.backdropGlass(
-                                        state = backdrop,
-                                        originX = barLeftPx,
-                                        originY = barTopPx,
-                                        blurPx = with(density) {
-                                            (if (isLiquid) 9.dp else 24.dp).toPx()
-                                        },
-                                        tint = glassTint,
-                                        edge = glassEdge,
-                                        fallback = glassBottom,
-                                        cornerPx = with(density) { barCorner.toPx() },
-                                        rimPx = 0f,
-                                        refractionEffect = null,
-                                        showFringe = false
+                                    Modifier.qyinGlassSurface(
+                                        lens = barLens,
+                                        style = qyinStyle,
+                                        kind = GlassLens.BASE,
+                                        backdrop = barBackdrop
                                     )
                                 } else {
                                     Modifier.background(MaterialTheme.colorScheme.surface)
@@ -474,6 +490,11 @@ fun NoteCraftApp(
                      */
                     if (lensIndex >= 0 && barSize.width > 0f) {
                         val radiusDp = with(density) { lensRadiusPx.toDp() }
+                        val ballBackdrop = rememberQyinBackdrop(
+                            state = backdrop,
+                            originX = barLeftPx + animatedLensX - lensRadiusPx,
+                            originY = barTopPx + barSize.height / 2f - lensRadiusPx
+                        )
                         Box(
                             modifier = Modifier
                                 .offset(
@@ -488,18 +509,12 @@ fun NoteCraftApp(
                                 .clip(CircleShape)
                                 .then(
                                     if (settings.experimentalGlass) {
-                                        Modifier.backdropGlass(
-                                            state = backdrop,
-                                            originX = barLeftPx + animatedLensX - lensRadiusPx,
-                                            originY = barTopPx + barSize.height / 2f - lensRadiusPx,
-                                            blurPx = with(density) { 2.dp.toPx() },
-                                            tint = glassTint,
-                                            edge = glassEdge,
-                                            fallback = glassBottom,
-                                            cornerPx = lensRadiusPx,
-                                            rimPx = 0f,
-                                            refractionEffect = null,
-                                            showFringe = false
+                                        Modifier.qyinGlassSurface(
+                                            lens = ballLens,
+                                            style = qyinStyle,
+                                            kind = GlassLens.THUMB,
+                                            backdrop = ballBackdrop,
+                                            power = lensScale
                                         )
                                     } else {
                                         // 没开特殊效果也要看得见：一层很淡的对比色 + 细边。
