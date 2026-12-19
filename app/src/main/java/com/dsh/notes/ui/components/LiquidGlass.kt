@@ -112,16 +112,28 @@ fun Modifier.captureBackdrop(state: BackdropState): Modifier = drawWithContent {
  * 停下来就是准的。对底栏这种静态区域足够了。
  */
 @Composable
-fun CaptureBackdropEffect(state: BackdropState, key: Any?, activity: android.app.Activity? = null) {
+fun CaptureBackdropEffect(
+    state: BackdropState,
+    key: Any?,
+    paused: Boolean = false
+) {
     LaunchedEffect(key) {
         // 注意：这里**不能** clear()。清掉会让底栏瞬间退回兜底底色，
         // 切页时就是那一下「闪出被遮住的内容」。旧图用到新图来为止。
         var round = 0
         while (true) {
             withFrameNanos { }
+            if (paused) {
+                // 拖动玻璃球期间不刷新快照：半路换图会让镜片里的画面跳一下
+                round = 0
+                delay(160)
+                continue
+            }
             var captured: Bitmap? = null
 
-            // 路线一：Compose 自己的图层回读
+            // 只从内容图层回读。这里**不能**退回窗口截图（PixelCopy）：
+            // 窗口截图会把底栏和玻璃球自己一起截进去，下一帧玻璃再采样这张
+            // 图就会一层层叠加，越叠越浑浊，拖动时还会自己采样自己造成闪烁。
             val layer = state.layer
             val size = layer.size
             if (size.width > 0 && size.height > 0) {
@@ -149,19 +161,6 @@ fun CaptureBackdropEffect(state: BackdropState, key: Any?, activity: android.app
                         state.reason = "layer: 截出来是空白"
                     }
                 }
-            }
-
-            // 路线二：图层回读拿不到就直接从窗口拷屏幕上真实像素。
-            // 慢一些（要过一次合成器），但几乎在所有机型上都可用。
-            if (captured == null && activity != null) {
-                runCatching { captureWindow(activity, 0.5f) }
-                    .onFailure {
-                        state.reason = "pixelcopy: " + (it.message ?: it::class.java.simpleName)
-                    }
-                    .getOrNull()?.let { bmp ->
-                        captured = bmp
-                        state.engine = "pixelcopy"
-                    }
             }
 
             captured?.let {

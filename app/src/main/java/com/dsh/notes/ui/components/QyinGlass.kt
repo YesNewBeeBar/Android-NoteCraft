@@ -39,29 +39,52 @@ fun rememberQyinGlassLens(): GlassLens {
  *
  * liquid = true 对应「类型 2」：默认厚度、清晰折射；
  * liquid = false 对应「类型 1」：雾化更重、折射收弱，看起来更接近磨砂。
+ *
+ * 玻璃参数刻意比青音默认值更透：默认 frost=1/opacity=1 会在深色页面上
+ * 把底栏叠成一整块雾白的胶囊（多层模糊 + 染色 + 高光全开），
+ * 这里把雾化、染色和高光都降低，让背景内容仍能透出来。
  */
 @Composable
 fun rememberQyinGlassStyle(
     liquid: Boolean,
+    dark: Boolean,
     accent: Int,
-    foreground: Int
-): GlassStyle = remember(liquid, accent, foreground) {
+    foreground: Int,
+    forBall: Boolean = false
+): GlassStyle = remember(liquid, dark, accent, foreground, forBall) {
     GlassStyle().apply {
-        reflection = GlassStyle.Reflection.SOFT
         appearance = GlassStyle.Appearance.PERSISTENT
         quality = GlassStyle.Quality.AUTO
         this.accent = accent
         this.foreground = foreground
-        if (liquid) {
-            thickness = 1f
-            refraction = 1f
-            frost = 1f
-            opacity = 1f
-        } else {
-            thickness = 0.9f
-            refraction = 0.45f
-            frost = 1.35f
-            opacity = 1f
+        reduceMotion = false
+        play = false
+        when {
+            forBall -> {
+                // 拖动的玻璃球：透明度最高、折射最强，轻轻一层就够了
+                reflection = GlassStyle.Reflection.SOFT
+                thickness = 0.85f
+                refraction = 1f
+                frost = 0.16f
+                opacity = 0.5f
+            }
+
+            liquid -> {
+                reflection = if (dark) GlassStyle.Reflection.SUBTLE else GlassStyle.Reflection.SOFT
+                thickness = 0.85f
+                refraction = 0.9f
+                frost = if (dark) 0.28f else 0.38f
+                opacity = if (dark) 0.42f else 0.6f
+            }
+
+            else -> {
+                // 类型 1：磨砂更重、折射弱；但仍压低染色，避免糊成一块
+                reflection = if (dark) GlassStyle.Reflection.SUBTLE else GlassStyle.Reflection.SOFT
+                thickness = 0.8f
+                refraction = 0.3f
+                frost = if (dark) 0.72f else 0.9f
+                opacity = if (dark) 0.5f else 0.65f
+            }
         }
     }
 }

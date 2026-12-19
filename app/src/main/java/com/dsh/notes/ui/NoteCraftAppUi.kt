@@ -50,6 +50,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -189,33 +190,38 @@ fun NoteCraftApp(
          * 着色器会真的沿边缘弯折取样（Android 13+ 走 AGSL，旧系统走网格形变）。
          */
         val backdrop = rememberBackdropState()
-        val hostActivity = remember(context) {
-            generateSequence<android.content.Context>(context) { current ->
-                (current as? android.content.ContextWrapper)?.baseContext
-            }.firstOrNull { it is android.app.Activity } as? android.app.Activity
-        }
+
+        // 拖动选择：按住底栏时出现一颗玻璃球跟着手指走，松手切到它罩住的 tab。
+        // 这两个状态在截屏调度之前声明，拖动期间要暂停刷新快照。
+        var lensIndex by remember { mutableIntStateOf(-1) }
+        var lensX by remember { mutableFloatStateOf(0f) }
+        val draggingLens = lensIndex >= 0
+
         if (settings.experimentalGlass) {
             CaptureBackdropEffect(
                 state = backdrop,
-                key = settings.experimentalGlass,
-                activity = hostActivity
+                key = settings.experimentalGlass to draggingLens,
+                paused = draggingLens
             )
         }
+        val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
         val barLens = rememberQyinGlassLens()
         val ballLens = rememberQyinGlassLens()
         val qyinStyle = rememberQyinGlassStyle(
             liquid = settings.glassStyle == GLASS_LIQUID,
+            dark = darkTheme,
             accent = MaterialTheme.colorScheme.primary.toArgb(),
             foreground = MaterialTheme.colorScheme.onSurface.toArgb()
         )
-
-        // 拖动选择：按住底栏，出现一个玻璃球跟着手指走，
-        // 球罩住哪个 tab，松手就切到哪个。让手势方向和「看到的东西」一致。
-        var lensIndex by remember { mutableIntStateOf(-1) }
-        var lensX by remember { mutableFloatStateOf(0f) }
+        val ballStyle = rememberQyinGlassStyle(
+            liquid = true,
+            dark = darkTheme,
+            accent = MaterialTheme.colorScheme.primary.toArgb(),
+            foreground = MaterialTheme.colorScheme.onSurface.toArgb(),
+            forBall = true
+        )
 
         Box(modifier = Modifier.fillMaxSize()) {
-            val isLiquid = settings.glassStyle == GLASS_LIQUID
             val density = LocalDensity.current
             // 特殊效果关闭时球仍然出现（它是横滑指示器），用这层对比色当实心圆
             val glassEdge = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
@@ -468,6 +474,15 @@ fun NoteCraftApp(
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { goTab(destination) },
+                                    // 不再画实心的选中胶囊：它叠在玻璃上会多出一层底色，
+                                    // 看起来像玻璃被重复染色；选中态只靠图标和文字颜色区分
+                                    colors = NavigationBarItemDefaults.colors(
+                                        indicatorColor = Color.Transparent,
+                                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
                                     icon = {
                                         Icon(destination.icon, contentDescription = destination.label)
                                     },
@@ -511,7 +526,7 @@ fun NoteCraftApp(
                                     if (settings.experimentalGlass) {
                                         Modifier.qyinGlassSurface(
                                             lens = ballLens,
-                                            style = qyinStyle,
+                                            style = ballStyle,
                                             kind = GlassLens.THUMB,
                                             backdrop = ballBackdrop,
                                             power = lensScale
