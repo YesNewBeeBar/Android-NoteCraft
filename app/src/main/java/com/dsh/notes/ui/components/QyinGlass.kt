@@ -3,15 +3,26 @@ package com.dsh.notes.ui.components
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.dp
 import com.qyin.liquidglass.GlassLens
 import com.qyin.liquidglass.GlassStyle
 
@@ -60,30 +71,41 @@ fun rememberQyinGlassStyle(
         reduceMotion = false
         play = false
         when {
-            forBall -> {
-                // 拖动的玻璃球：透明度最高、折射最强，轻轻一层就够了
+            forBall -> if (liquid) {
+                // 类型 2 的拖动球：苹果液态玻璃。厚边缘 + 高折射，THUMB 着色器
+                // 自带的棱镜散射（button/thumb 分支里的 spectral 采样）会显出
+                // 底部边缘的明显畸变与红/蓝光学色散。
+                reflection = GlassStyle.Reflection.CRYSTAL
+                thickness = 1.35f
+                refraction = 1.8f
+                frost = 0.04f
+                opacity = 0.88f
+            } else {
+                // 类型 1 的拖动球：安卓毛玻璃球，圆润但只有较浅的畸变；
+                // 高雾化 + 低折射，不出现液态玻璃的强折射色散。
                 reflection = GlassStyle.Reflection.SOFT
                 thickness = 0.85f
-                refraction = 1f
-                frost = 0.16f
-                opacity = 0.5f
+                refraction = 0.65f
+                frost = 1f
+                opacity = 0.95f
             }
 
             liquid -> {
-                reflection = if (dark) GlassStyle.Reflection.SUBTLE else GlassStyle.Reflection.SOFT
-                thickness = 0.85f
-                refraction = 0.9f
-                frost = if (dark) 0.28f else 0.38f
-                opacity = if (dark) 0.42f else 0.6f
+                // 类型 2：苹果式液态玻璃——低雾化、保持背景清晰，靠边缘折射和亮边出效果
+                reflection = GlassStyle.Reflection.SOFT
+                thickness = 1.15f
+                refraction = 1.05f
+                frost = if (dark) 0.14f else 0.18f
+                opacity = if (dark) 0.8f else 0.85f
             }
 
             else -> {
-                // 类型 1：磨砂更重、折射弱；但仍压低染色，避免糊成一块
-                reflection = if (dark) GlassStyle.Reflection.SUBTLE else GlassStyle.Reflection.SOFT
-                thickness = 0.8f
-                refraction = 0.3f
-                frost = if (dark) 0.72f else 0.9f
-                opacity = if (dark) 0.5f else 0.65f
+                // 仅作兜底；类型 1 已走 androidFrostedGlass（RenderEffect 实时模糊）
+                reflection = GlassStyle.Reflection.SOFT
+                thickness = 1f
+                refraction = 0.8f
+                frost = 0.35f
+                opacity = 0.75f
             }
         }
     }
@@ -102,7 +124,10 @@ private class BitmapBackdrop(
     private val originX: Float,
     private val originY: Float
 ) : GlassLens.Backdrop {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    // 直接 SRC 覆盖：即便上一次离屏缓存有残留，也绝不会叠到新画面上
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC)
+    }
     private val dst = RectF()
 
     override fun draw(local: Canvas) {
@@ -180,4 +205,66 @@ fun Modifier.qyinGlassSurface(
     }.onFailure {
         android.util.Log.w("QyinGlass", "绘制失败", it)
     }
+}
+
+/**
+ * 类型 1：「安卓毛玻璃」。
+ *
+ * 与液态玻璃不同，这里**完全不截图、不读回位图**：把已经录进 GraphicsLayer
+ * 的页面内容直接挂一层 GPU 高斯模糊（RenderEffect），再叠较厚的主题色纱、
+ * 顶部受光和细亮边。每帧都从同一份实时图层重新计算，没有旧图缓存，
+ * 不会出现反复截图叠上一层导致的浑浊；背景被磨得像磨砂玻璃，但没有水珠折射。
+ *
+ * Android 12 以下没有 RenderEffect，自动退回半透明主题色底。
+ */
+fun Modifier.androidFrostedGlass(
+    state: BackdropState,
+    originX: Float,
+    originY: Float,
+    blurPx: Float,
+    tint: Color,
+    fallback: Color,
+    edge: Color,
+    cornerRadiusPx: Float,
+    specular: Color = Color.White
+): Modifier = drawBehind {
+    val layer = state.layer
+    var blurred = false
+    if (layer.size.width > 0 && layer.size.height > 0) {
+        runCatching {
+            layer.renderEffect = BlurEffect(
+                radiusX = blurPx,
+                radiusY = blurPx,
+                edgeTreatment = TileMode.Clamp
+            )
+            translate(left = -originX, top = -originY) {
+                drawLayer(layer)
+            }
+            blurred = true
+        }
+        // 图层是页面内容共用的：画完后必须立刻摘掉效果，之后其它地方用的是清晰原图
+        runCatching { layer.renderEffect = null }
+    }
+    if (!blurred) {
+        drawRect(fallback)
+    }
+    // 厚纱：把磨砂后的背景染成一层有自身颜色的雾面
+    drawRect(tint)
+    // 上缘受光、下缘略暗，给毛玻璃一点厚度
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                specular.copy(alpha = 0.10f),
+                Color.Transparent,
+                Color.Black.copy(alpha = 0.07f)
+            )
+        ),
+        cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx)
+    )
+    // 一圈细亮边
+    drawRoundRect(
+        color = edge,
+        cornerRadius = CornerRadius(cornerRadiusPx, cornerRadiusPx),
+        style = Stroke(width = 1.dp.toPx())
+    )
 }

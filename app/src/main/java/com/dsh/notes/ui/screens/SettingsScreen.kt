@@ -1026,11 +1026,13 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "「闲置」和「正在录音」各选一张；「停止」不选，就沿用闲置那张。",
+                        text = "用别人的图时，必须先给「闲置」选一张；「正在录音」「暂停录音」没选会自动沿用闲置那张。" +
+                            "不选图时用内置纹理：录音=红底麦克风，暂停=红底右向三角，闲置=绿底麦克风。",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 2.dp, bottom = 8.dp)
                     )
+                    val idleCustomSet = settings.floatingBallIconPath.isNotBlank()
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(20.dp),
@@ -1043,8 +1045,9 @@ fun SettingsScreen(
                                 val iconPath = when (slot) {
                                     FloatingBallSlot.IDLE -> settings.floatingBallIconPath
                                     FloatingBallSlot.RECORDING -> settings.floatingBallRecordingIconPath
-                                    FloatingBallSlot.STOPPED -> settings.floatingBallStoppedIconPath
+                                    FloatingBallSlot.PAUSED -> settings.floatingBallPausedIconPath
                                 }
+                                val slotEnabled = slot == FloatingBallSlot.IDLE || idleCustomSet
                                 if (index > 0) {
                                     HorizontalDivider(
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
@@ -1064,12 +1067,15 @@ fun SettingsScreen(
                                         )
                                         Text(
                                             text = when {
-                                                slot == FloatingBallSlot.STOPPED && iconPath.isBlank() ->
-                                                    "未选择，沿用「闲置」图案"
                                                 iconPath.isNotBlank() -> "已选择"
+                                                slot == FloatingBallSlot.IDLE ->
+                                                    "未选择，使用内置绿底麦克风；自定义图案的必选基准"
+                                                idleCustomSet ->
+                                                    "未选择，沿用「闲置」图案"
                                                 slot == FloatingBallSlot.RECORDING ->
                                                     "未选择，使用内置红底麦克风"
-                                                else -> "未选择，使用内置麦克风"
+                                                else ->
+                                                    "未选择，使用内置红底右向三角"
                                             },
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1084,7 +1090,8 @@ fun SettingsScreen(
                                         onClick = {
                                             pendingIconSlot = slot
                                             pickBubbleIcon.launch("image/*")
-                                        }
+                                        },
+                                        enabled = slotEnabled
                                     ) {
                                         Icon(
                                             Icons.Outlined.Image,

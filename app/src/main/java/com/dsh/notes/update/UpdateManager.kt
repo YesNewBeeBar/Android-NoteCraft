@@ -83,9 +83,9 @@ class UpdateManager(
                     // 以「最新发布的那个 release」为准，而不是比版本号大小。
                     // 版本号怎么编排是人的事（1.2.11 之后又发 1.2.2 这种情况真的发生过），
                     // 数字大不代表发布得晚。只要最新 release 和手上的版本不是同一个，就提示。
-                    info.versionName == BuildConfig.VERSION_NAME -> {
+                    baseVersion(info.versionName) == baseVersion(BuildConfig.VERSION_NAME) -> {
                         _state.value = UpdateState.UpToDate
-                        if (manual) "已经是最新版本（v${BuildConfig.VERSION_NAME}）" else null
+                        if (manual) "已经是最新版本（v${baseVersion(BuildConfig.VERSION_NAME)}）" else null
                     }
 
                     // 用户点过「稍后」的版本，自动检查就别再烦他了；手动点仍然要弹
@@ -383,5 +383,20 @@ class UpdateManager(
          * 又不会在反复切前后台时把 GitHub 的每小时配额打光。
          */
         private const val AUTO_CHECK_GAP_MS = 10 * 60 * 1000L
+
+        /**
+         * 去掉末尾的 10 位构建时间戳：1.5.7.2612221940 → 1.5.7。
+         * APK 的 versionName 带时间戳用于区分文件，release tag 仍是 1.5.7；
+         * 比较是否最新时看基准版本，避免自己永远被判定为「有新版本」。
+         */
+        private fun baseVersion(value: String): String {
+            val clean = value.trim().removePrefix("v").removePrefix("V")
+            val parts = clean.split('.')
+            return if (parts.size == 4 && parts[3].length == 10 && parts[3].all { it.isDigit() }) {
+                parts.take(3).joinToString(".")
+            } else {
+                clean
+            }
+        }
     }
 }

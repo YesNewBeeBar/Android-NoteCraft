@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.outlined.DriveFileRenameOutline
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Inbox
@@ -132,6 +133,12 @@ fun NotesScreen(
 
     val notes = allNotes
     val context = LocalContext.current
+    val insideFolder = viewMode != NotesViewMode.FOLDERS
+    val currentFolderTitle = when (val filter = folderFilter) {
+        is FolderFilter.In -> folders.firstOrNull { it.id == filter.id }?.name ?: "文件夹"
+        is FolderFilter.Unfiled -> "未分类"
+        is FolderFilter.All -> "我的笔记"
+    }
 
     // ---- 多选 ----
     var selectionMode by remember { mutableStateOf(false) }
@@ -154,6 +161,9 @@ fun NotesScreen(
 
     // 选择模式下按返回键 = 退出选择，而不是退出笔记页
     BackHandler(enabled = selectionMode) { exitSelection() }
+
+    // 文件夹里面按系统返回键 = 回到文件夹总览（和左上角返回键一致）
+    BackHandler(enabled = !selectionMode && insideFolder) { viewModel.backToFolders() }
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -252,17 +262,34 @@ fun NotesScreen(
                 )
             } else {
                 TopAppBar(
-                    title = { Text("我的笔记") },
+                    title = { Text(if (insideFolder) currentFolderTitle else "我的笔记") },
+                    navigationIcon = {
+                        if (insideFolder) {
+                            IconButton(onClick = viewModel::backToFolders) {
+                                Icon(
+                                    Icons.AutoMirrored.Outlined.ArrowBack,
+                                    contentDescription = "返回文件夹"
+                                )
+                            }
+                        }
+                    },
                     actions = {
-                        IconButton(onClick = { viewModel.setViewMode(viewMode.next()) }) {
-                            Icon(
-                                imageVector = when (viewMode) {
-                                    NotesViewMode.LIST -> Icons.Outlined.ViewList
-                                    NotesViewMode.GRID -> Icons.Outlined.GridView
-                                    NotesViewMode.FOLDERS -> Icons.Outlined.Folder
-                                },
-                                contentDescription = "显示方式：${viewMode.label}（点击切换）"
-                            )
+                        // 文件夹总览里不切列表 / 大图标；进入文件夹后这个按钮在两套布局间切换
+                        if (insideFolder) {
+                            IconButton(onClick = viewModel::toggleContentLayout) {
+                                Icon(
+                                    imageVector = if (viewMode == NotesViewMode.GRID) {
+                                        Icons.Outlined.GridView
+                                    } else {
+                                        Icons.Outlined.ViewList
+                                    },
+                                    contentDescription = if (viewMode == NotesViewMode.GRID) {
+                                        "显示方式：大图标式（点击切换为列表式）"
+                                    } else {
+                                        "显示方式：列表式（点击切换为大图标式）"
+                                    }
+                                )
+                            }
                         }
                         ThemeToggleButton(themeMode = themeMode, onToggle = onToggleTheme)
                         Box {
@@ -502,8 +529,7 @@ fun NotesScreen(
                                 count = unfiledCount,
                                 icon = Icons.Outlined.Inbox,
                                 onClick = {
-                                    viewModel.selectFolder(FolderFilter.Unfiled)
-                                    viewModel.setViewMode(NotesViewMode.LIST)
+                                    viewModel.enterFolder(FolderFilter.Unfiled)
                                 }
                             )
                         }
@@ -513,8 +539,7 @@ fun NotesScreen(
                                 count = unfilteredNotes.count { it.folderId == folder.id },
                                 icon = Icons.Outlined.Folder,
                                 onClick = {
-                                    viewModel.selectFolder(FolderFilter.In(folder.id))
-                                    viewModel.setViewMode(NotesViewMode.LIST)
+                                    viewModel.enterFolder(FolderFilter.In(folder.id))
                                 },
                                 onLongClick = { deleteFolderTarget = folder }
                             )

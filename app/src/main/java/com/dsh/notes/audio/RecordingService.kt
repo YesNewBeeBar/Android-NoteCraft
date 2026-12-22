@@ -10,10 +10,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
@@ -112,10 +113,16 @@ class RecordingService : Service() {
     @Volatile
     private var stopping = false
 
-    /** 这次暂停是不是因为我们自己丢了音频焦点；只有这种情况才自动续录 */
-    private var autoPausedByFocusLoss = false
+    /** 用户自己按下的暂停；只要它为 true，任何自动恢复都不能把录音拉起来 */
+    private var pausedByUser = false
 
-    private var audioFocusRequest: AudioFocusRequest? = null
+    /** 正在因为通话而临时暂停；通话结束后自动恢复 */
+    private var pausedByCall = false
+
+    /** 通话检测任务；只在录音中运行 */
+    private var interruptionChecker: Runnable? = null
+
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private var audioFile: File? = null
     private var sampleRate = 16_000
@@ -251,8 +258,9 @@ class RecordingService : Service() {
             captioner = caption
             caption?.start()
 
+            pausedByUser = false
+            pausedByCall = false
             engine.start(onPcm = { buffer, length -> caption?.feed(buffer, length) })
-            requestAudioFocus()
 
             container.repository.patch(noteId) {
                 it.copy(audioPath = file.absolutePath, audioSizeBytes = 0L)
@@ -272,6 +280,7 @@ class RecordingService : Service() {
             )
             updateNotification(force = true)
             broadcast()
+            startInterruptionMonitor()
             Log.i(
                 TAG,
                 "开始录音：note=$noteId rate=$sampleRate file=${file.name} " +
@@ -333,6 +342,8 @@ class RecordingService : Service() {
     private fun handlePause() {
         val current = recorder ?: return
         if (current.isPaused) return
+        pausedByUser = true
+        pausedByCall = false
         current.pause()
         pushState(_state.value.copy(phase = RecorderPhase.PAUSED, level = 0f))
         updateNotification(force = true)
@@ -341,8 +352,13 @@ class RecordingService : Service() {
 
     private fun handleResume() {
         val current = recorder ?: return
-        if (!current.isPaused) return
+        val wasPaused = current.isPaused
+        pausedByUser = false
+        pausedByCall = false
+        if (!wasPaused) return
         current.resume()
+        // M4a 在个别机型上 resume 失败时 isPaused 仍为 true，不要假装已经恢复
+        if (current.isPaused) return
         pushState(_state.value.copy(phase = RecorderPhase.RECORDING))
         updateNotification(force = true)
         broadcast()
@@ -363,51 +379,67 @@ class RecordingService : Service() {
         broadcast()
     }
 
-    // ---------------------------------------------------------------- 音频焦点
+    // ---------------------------------------------------------------- 通话打断
+
+    private fun isCallAudioMode(mode: Int): Boolean =
+        mode == AudioManager.MODE_IN_CALL ||
+            mode == AudioManager.MODE_IN_COMMUNICATION ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                mode == AudioManager.MODE_CALL_SCREENING)
 
     /**
-     * 来电、其它应用开始播放声音时，系统会让我们丢掉音频焦点。
+     * 只有通话才暂停录音，媒体播放不打断。
      *
-     * 主用音频焦点而不是电话状态监听：不需要任何运行时权限，
-     * 而且覆盖的范围更广（不只是来电，导航播报、音乐也会触发）。
-     * 只有「因为我们自动暂停的」才自动续录 —— 用户自己按的暂停不能被撤销。
+     * 不再申请音频焦点：以前请求 AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK，
+     * 打开 B 站等播放视频的应用会把焦点抢走，录音于是自动暂停；
+     * 退出视频后系统又未必把焦点还回来，所以一直不恢复。
+     * 现在改为只盯 AudioManager.mode 的通话状态，并且暂停由我们自己标记，
+     * 只要不是用户手动按的暂停，退出通话后都会自动恢复。
      */
-    private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
-        when (change) {
-            AudioManager.AUDIOFOCUS_LOSS,
-            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                if (_state.value.phase == RecorderPhase.RECORDING) {
-                    autoPausedByFocusLoss = true
-                    handlePause()
-                }
-            }
-
-            AudioManager.AUDIOFOCUS_GAIN -> {
-                if (autoPausedByFocusLoss) {
-                    autoPausedByFocusLoss = false
-                    handleResume()
-                }
+    private fun startInterruptionMonitor() {
+        stopInterruptionMonitor()
+        val manager = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return
+        val checker = object : Runnable {
+            override fun run() {
+                if (recorder == null) return
+                val mode = runCatching { manager.mode }.getOrDefault(AudioManager.MODE_NORMAL)
+                onCallAudioState(isCallAudioMode(mode))
+                mainHandler.postDelayed(this, 300)
             }
         }
+        interruptionChecker = checker
+        mainHandler.postDelayed(checker, 300)
     }
 
-    private fun requestAudioFocus() {
-        val manager = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return
-        val request = AudioFocusRequest
-            .Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-            .setOnAudioFocusChangeListener(focusListener)
-            .build()
-        audioFocusRequest = request
-        runCatching { manager.requestAudioFocus(request) }
+    private fun stopInterruptionMonitor() {
+        interruptionChecker?.let { mainHandler.removeCallbacks(it) }
+        interruptionChecker = null
     }
 
-    private fun abandonAudioFocus() {
-        autoPausedByFocusLoss = false
-        val manager = getSystemService(AUDIO_SERVICE) as? AudioManager ?: return
-        audioFocusRequest?.let { request ->
-            runCatching { manager.abandonAudioFocusRequest(request) }
+    private fun onCallAudioState(inCall: Boolean) {
+        val current = recorder ?: return
+        val phase = _state.value.phase
+        if (inCall) {
+            if (phase != RecorderPhase.RECORDING || pausedByUser || pausedByCall) return
+            if (!current.isPaused) current.pause()
+            pausedByCall = true
+            pushState(_state.value.copy(phase = RecorderPhase.PAUSED, level = 0f))
+            updateNotification(force = true)
+            broadcast()
+        } else {
+            if (!pausedByCall) return
+            pausedByCall = false
+            if (pausedByUser || phase != RecorderPhase.PAUSED || !current.isPaused) return
+            current.resume()
+            if (current.isPaused) {
+                Log.w(TAG, "通话结束后恢复录音失败，保持暂停")
+                return
+            }
+            pushState(_state.value.copy(phase = RecorderPhase.RECORDING))
+            updateNotification(force = true)
+            broadcast()
+            Log.i(TAG, "通话结束，继续录音")
         }
-        audioFocusRequest = null
     }
 
     // ---------------------------------------------------------------- 结束
@@ -426,7 +458,9 @@ class RecordingService : Service() {
             return
         }
 
-        abandonAudioFocus()
+        stopInterruptionMonitor()
+        pausedByUser = false
+        pausedByCall = false
         pushState(_state.value.copy(phase = RecorderPhase.PROCESSING, level = 0f))
         updateNotification(force = true)
         broadcast()
@@ -497,6 +531,9 @@ class RecordingService : Service() {
 
     /** 收工：前台、唤醒锁、通知、服务自己，一起放下 */
     private fun shutdown() {
+        stopInterruptionMonitor()
+        pausedByUser = false
+        pausedByCall = false
         stopTicker()
         releaseWakeLock()
         stopForegroundCompat()
@@ -507,6 +544,9 @@ class RecordingService : Service() {
 
     private fun handleCancel() {
         val noteId = _state.value.noteId
+        stopInterruptionMonitor()
+        pausedByUser = false
+        pausedByCall = false
         scope.launch {
             stopping = false
             captioner?.cancel()
@@ -527,6 +567,9 @@ class RecordingService : Service() {
     }
 
     private fun cleanupAfterFailure() {
+        stopInterruptionMonitor()
+        pausedByUser = false
+        pausedByCall = false
         captioner?.cancel()
         captioner = null
         runCatching { recorder?.stop() }
@@ -775,6 +818,7 @@ class RecordingService : Service() {
     }
 
     override fun onDestroy() {
+        stopInterruptionMonitor()
         captioner?.cancel()
         captioner = null
         runCatching { recorder?.stop() }

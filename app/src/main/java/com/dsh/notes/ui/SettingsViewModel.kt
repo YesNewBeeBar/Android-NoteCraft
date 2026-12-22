@@ -182,6 +182,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
                 runCatching { File(container.context.filesDir, iconName(slot)).delete() }
                 container.settings.setFloatingBallIconPath(slot, "")
             }
+            // 旧版本「停止」槽位留下的文件也顺手清掉
+            runCatching { File(container.context.filesDir, LEGACY_STOPPED_ICON_NAME).delete() }
             container.settings.setFloatingBallSize(DEFAULT_BALL_SIZE)
             container.settings.setFloatingBallAlpha(DEFAULT_BALL_ALPHA)
             refreshBallIfEnabled(sizeDp = DEFAULT_BALL_SIZE, alpha = DEFAULT_BALL_ALPHA)
@@ -202,10 +204,17 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
      * 相册里挑的图存进 App 私有目录，按状态各留一张。
      *
      * 每个槽位固定文件名，换图直接覆盖，不会越攒越多。
+     * 自定义图案以闲置（c）为地基：没有 c 就不允许先给录音 / 暂停选图。
      */
     fun setFloatingBallIcon(slot: FloatingBallSlot, uri: Uri) {
         viewModelScope.launch {
             try {
+                if (slot != FloatingBallSlot.IDLE &&
+                    container.settings.current().floatingBallIconPath.isBlank()
+                ) {
+                    _message.value = "先给「闲置」状态选一张图案，录音和暂停没选时会沿用这张"
+                    return@launch
+                }
                 val target = File(container.context.filesDir, iconName(slot))
                 container.context.contentResolver.openInputStream(uri)?.use { input ->
                     target.outputStream().use { output -> input.copyTo(output) }
@@ -219,11 +228,19 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
-    /** 清除某个状态的图案，让它退回内置图标（停止槽位退回闲置图案） */
+    /**
+     * 清除某个状态的图案。
+     *
+     * 闲置（c）是自定义图案的基准：清掉 c 会把 a、b 一起清掉，
+     * 让悬浮球整体回到内置的三张默认纹理。
+     */
     fun clearFloatingBallIcon(slot: FloatingBallSlot) {
         viewModelScope.launch {
-            runCatching { File(container.context.filesDir, iconName(slot)).delete() }
-            container.settings.setFloatingBallIconPath(slot, "")
+            val slots = if (slot == FloatingBallSlot.IDLE) FloatingBallSlot.entries else listOf(slot)
+            slots.forEach { targetSlot ->
+                runCatching { File(container.context.filesDir, iconName(targetSlot)).delete() }
+                container.settings.setFloatingBallIconPath(targetSlot, "")
+            }
             refreshBallIfEnabled()
         }
     }
@@ -231,13 +248,14 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     private fun iconName(slot: FloatingBallSlot): String = when (slot) {
         FloatingBallSlot.IDLE -> FLOATING_ICON_NAME
         FloatingBallSlot.RECORDING -> FLOATING_ICON_RECORDING_NAME
-        FloatingBallSlot.STOPPED -> FLOATING_ICON_STOPPED_NAME
+        FloatingBallSlot.PAUSED -> FLOATING_ICON_PAUSED_NAME
     }
 
     companion object {
         private const val FLOATING_ICON_NAME = "floating_ball_icon.png"
         private const val FLOATING_ICON_RECORDING_NAME = "floating_ball_icon_recording.png"
-        private const val FLOATING_ICON_STOPPED_NAME = "floating_ball_icon_stopped.png"
+        private const val FLOATING_ICON_PAUSED_NAME = "floating_ball_icon_paused.png"
+        private const val LEGACY_STOPPED_ICON_NAME = "floating_ball_icon_stopped.png"
         private const val DEFAULT_BALL_SIZE = 45
         private const val DEFAULT_BALL_ALPHA = 0.9f
     }

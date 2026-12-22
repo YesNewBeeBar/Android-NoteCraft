@@ -114,17 +114,17 @@ const val GLASS_FROSTED = "frosted"
 /** 玻璃风格：液态玻璃（折射 + 色散 + 高光） */
 const val GLASS_LIQUID = "liquid"
 
-/** 悬浮球图案槽位。停止（转写整理中）没单独选图时沿用闲置那张。 */
+/** 悬浮球图案槽位：闲置（c）/ 正在录音（a）/ 暂停录音（b）。a、b 没选时沿用 c。 */
 enum class FloatingBallSlot {
     IDLE,
     RECORDING,
-    STOPPED;
+    PAUSED;
 
     val label: String
         get() = when (this) {
             IDLE -> "闲置（没有录音）"
             RECORDING -> "正在录音"
-            STOPPED -> "停止"
+            PAUSED -> "暂停录音"
         }
 }
 
@@ -177,8 +177,8 @@ data class AppSettings(
     /** 深浅色：默认跟随系统，标题栏右上角的按钮可以手动锁定 */
     val themeMode: ThemeMode = ThemeMode.FOLLOW_SYSTEM,
 
-    /** 笔记页的显示方式：列表 / 图标网格 / 文件夹 */
-    val notesViewMode: NotesViewMode = NotesViewMode.LIST,
+    /** 笔记页的显示方式：默认文件夹式 */
+    val notesViewMode: NotesViewMode = NotesViewMode.FOLDERS,
 
     // ---------- 悬浮球 ----------
     /** 是否显示悬浮球（需要「显示在其他应用上层」权限） */
@@ -193,11 +193,11 @@ data class AppSettings(
     /** 闲置状态的自定义图案；空表示用内置麦克风图标 */
     val floatingBallIconPath: String = "",
 
-    /** 正在录音状态的自定义图案；空表示用内置红底麦克风 */
+    /** 正在录音状态（a）的自定义图案；空表示沿用闲置图案 c，c 也为空时用内置红底麦克风 */
     val floatingBallRecordingIconPath: String = "",
 
-    /** 停止（转写整理中）状态的自定义图案；空则沿用闲置图案 */
-    val floatingBallStoppedIconPath: String = "",
+    /** 暂停录音状态（b）的自定义图案；空表示沿用闲置图案 c，c 也为空时用内置红底右向三角 */
+    val floatingBallPausedIconPath: String = "",
 
     /** 云端转写的语言代码：zh / en / …；留空表示不发送该参数，交给服务端判断 */
     val cloudAsrLanguage: String = "zh",
@@ -313,14 +313,15 @@ class SettingsStore(private val context: Context) {
         val fileNamePattern = stringPreferencesKey("file_name_pattern")
 
         val themeMode = stringPreferencesKey("theme_mode")
-        val notesViewMode = stringPreferencesKey("notes_view_mode")
+        // v2：默认改为进入文件夹式，旧版本存下的「列表」不再沿用
+        val notesViewMode = stringPreferencesKey("notes_view_mode_v2")
         val floatingBallEnabled = booleanPreferencesKey("floating_ball_enabled")
         // v2：整体缩到原来的 80%（32~76 dp），旧 key 里存的是旧刻度，不沿用
         val floatingBallSize = stringPreferencesKey("floating_ball_size_v2")
         val floatingBallAlpha = stringPreferencesKey("floating_ball_alpha")
         val floatingBallIconPath = stringPreferencesKey("floating_ball_icon_path")
         val floatingBallRecordingIconPath = stringPreferencesKey("floating_ball_icon_recording_path")
-        val floatingBallStoppedIconPath = stringPreferencesKey("floating_ball_icon_stopped_path")
+        val floatingBallPausedIconPath = stringPreferencesKey("floating_ball_icon_paused_path")
         val cloudAsrLanguage = stringPreferencesKey("cloud_asr_language")
         val experimentalGlass = booleanPreferencesKey("experimental_glass")
         val experimentalMotion = booleanPreferencesKey("experimental_motion")
@@ -376,14 +377,14 @@ class SettingsStore(private val context: Context) {
                 ThemeMode.valueOf(prefs[Keys.themeMode] ?: ThemeMode.FOLLOW_SYSTEM.name)
             }.getOrDefault(ThemeMode.FOLLOW_SYSTEM),
             notesViewMode = runCatching {
-                NotesViewMode.valueOf(prefs[Keys.notesViewMode] ?: NotesViewMode.LIST.name)
-            }.getOrDefault(NotesViewMode.LIST),
+                NotesViewMode.valueOf(prefs[Keys.notesViewMode] ?: NotesViewMode.FOLDERS.name)
+            }.getOrDefault(NotesViewMode.FOLDERS),
             floatingBallEnabled = prefs[Keys.floatingBallEnabled] ?: false,
             floatingBallSizeDp = (prefs[Keys.floatingBallSize] ?: "45").toIntOrNull() ?: 45,
             floatingBallAlpha = (prefs[Keys.floatingBallAlpha] ?: "0.9").toFloatOrNull() ?: 0.9f,
             floatingBallIconPath = prefs[Keys.floatingBallIconPath] ?: "",
             floatingBallRecordingIconPath = prefs[Keys.floatingBallRecordingIconPath] ?: "",
-            floatingBallStoppedIconPath = prefs[Keys.floatingBallStoppedIconPath] ?: "",
+            floatingBallPausedIconPath = prefs[Keys.floatingBallPausedIconPath] ?: "",
             cloudAsrLanguage = prefs[Keys.cloudAsrLanguage] ?: "zh",
             experimentalGlass = prefs[Keys.experimentalGlass] ?: true,
             experimentalMotion = prefs[Keys.experimentalMotion] ?: true,
@@ -468,7 +469,7 @@ class SettingsStore(private val context: Context) {
         when (slot) {
             FloatingBallSlot.IDLE -> Keys.floatingBallIconPath
             FloatingBallSlot.RECORDING -> Keys.floatingBallRecordingIconPath
-            FloatingBallSlot.STOPPED -> Keys.floatingBallStoppedIconPath
+            FloatingBallSlot.PAUSED -> Keys.floatingBallPausedIconPath
         },
         path
     )

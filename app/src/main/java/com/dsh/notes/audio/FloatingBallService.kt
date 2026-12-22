@@ -100,10 +100,10 @@ class FloatingBallService : Service() {
     private var appliedSizeDp = 45
     private var appliedAlpha = 0.9f
 
-    /** 三个状态的图案路径：闲置 / 正在录音 / 停止（转写整理中） */
+    /** 三个状态的图案路径：闲置（c）/ 正在录音（a）/ 暂停录音（b） */
     private var idleIconPath = ""
     private var recordingIconPath = ""
-    private var stoppedIconPath = ""
+    private var pausedIconPath = ""
 
     /**
      * 悬浮球实际画出来的大小，比设置里的数字小一圈。
@@ -121,8 +121,9 @@ class FloatingBallService : Service() {
     private var loadedIconPath = ""
     private var loadedIconStamp = 0L
 
-    /** 当前内置图案用的底色资源，避免状态没变时反复 setBackgroundResource */
+    /** 当前内置图案用的底色 / 图标资源，避免状态没变时反复 set 资源 */
     private var builtInBackground = 0
+    private var builtInIcon = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -516,6 +517,7 @@ class FloatingBallService : Service() {
         loadedIconPath = ""
         loadedIconStamp = 0L
         builtInBackground = 0
+        builtInIcon = 0
     }
 
     /** 拖动移动；轻点展开 / 收起操作条。只拖球那个窗口，操作条不会被拖着走 */
@@ -601,7 +603,7 @@ class FloatingBallService : Service() {
     private fun applyIconPaths(settings: AppSettings?) {
         idleIconPath = settings?.floatingBallIconPath.orEmpty()
         recordingIconPath = settings?.floatingBallRecordingIconPath.orEmpty()
-        stoppedIconPath = settings?.floatingBallStoppedIconPath.orEmpty()
+        pausedIconPath = settings?.floatingBallPausedIconPath.orEmpty()
     }
 
     private fun observeState() {
@@ -616,43 +618,55 @@ class FloatingBallService : Service() {
     }
 
     /**
-     * 按当前录音阶段换图：
-     *  · 正在录音 / 暂停 → 录音图案（没选则内置红底麦克风）
-     *  · 停止（转写整理中）→ 停止图案；没选就沿用闲置那张
-     *  · 闲置 → 闲置图案（没选则内置青绿麦克风）
+     * 按当前录音阶段换图。
+     *
+     * 自定义纹理必须先把闲置（c）设上；录音（a）/ 暂停（b）没选就沿用 c。
+     * 没有任何自定义图时用内置三张纹理：
+     *  · 正在录音 → 红底 + 麦克风
+     *  · 暂停录音 → 红底 + 朝右的三角
+     *  · 闲置（含停止后的转写整理）→ 绿底 + 麦克风
      */
     private fun applyIconFor(state: RecorderState) {
         val view = ball ?: return
         val phase = state.phase
-        val recording = phase == RecorderPhase.RECORDING || phase == RecorderPhase.PAUSED
-        val path = when {
-            recording -> recordingIconPath
-            phase == RecorderPhase.PROCESSING -> stoppedIconPath.ifBlank { idleIconPath }
-            else -> idleIconPath
-        }.trim()
-
-        if (path.isNotBlank() && File(path).exists()) {
-            val stamp = File(path).lastModified()
-            if (loadedIconPath == path && loadedIconStamp == stamp) return
-            if (loadCustomIcon(path)) {
-                view.setBackgroundResource(R.drawable.bg_bubble)
+        val basePath = idleIconPath.trim()
+        val customAllowed = basePath.isNotBlank() && File(basePath).exists()
+        val selectedPath = when (phase) {
+            RecorderPhase.RECORDING -> recordingIconPath.trim().ifBlank { basePath }
+            RecorderPhase.PAUSED -> pausedIconPath.trim().ifBlank { basePath }
+            else -> basePath
+        }
+        if (customAllowed && selectedPath.isNotBlank()) {
+            val stamp = File(selectedPath).lastModified()
+            if (loadedIconPath == selectedPath && loadedIconStamp == stamp) return
+            if (loadCustomIcon(selectedPath)) {
                 builtInBackground = 0
-                loadedIconPath = path
+                builtInIcon = 0
+                loadedIconPath = selectedPath
                 loadedIconStamp = stamp
                 return
             }
         }
 
-        val background = if (recording) R.drawable.bg_bubble_recording else R.drawable.bg_bubble
-        if (loadedIconPath.isEmpty() && builtInBackground == background) return
+        val background = when (phase) {
+            RecorderPhase.RECORDING, RecorderPhase.PAUSED -> R.drawable.bg_bubble_recording
+            else -> R.drawable.bg_bubble
+        }
+        val icon = if (phase == RecorderPhase.PAUSED) {
+            R.drawable.ic_bubble_play
+        } else {
+            R.drawable.ic_bubble_mic
+        }
+        if (loadedIconPath.isEmpty() && builtInBackground == background && builtInIcon == icon) return
         loadedIconPath = ""
         loadedIconStamp = 0L
         builtInBackground = background
-        view.setImageResource(R.drawable.ic_bubble_mic)
+        builtInIcon = icon
+        view.setBackgroundResource(background)
+        view.setImageResource(icon)
         view.scaleType = ImageView.ScaleType.CENTER_INSIDE
         view.clipToOutline = false
         view.outlineProvider = ViewOutlineProvider.BACKGROUND
-        view.setBackgroundResource(background)
     }
 
     private fun applyStateToButtons(state: RecorderState) {
@@ -689,6 +703,8 @@ class FloatingBallService : Service() {
         if (path.isBlank() || !File(path).exists()) return false
         val bitmap = decodeScaled(path, dp(scaledSizeDp()).coerceAtLeast(48)) ?: return false
         val view = ball ?: return false
+        // 自定义纹理整张替换，不再叠内置底色，透明处也不漏出绿/红圈
+        view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         view.setImageBitmap(bitmap)
         view.scaleType = ImageView.ScaleType.CENTER_CROP
         view.clipToOutline = true

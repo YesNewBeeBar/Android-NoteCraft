@@ -86,6 +86,7 @@ import androidx.navigation.navArgument
 import com.dsh.notes.data.GLASS_LIQUID
 import com.dsh.notes.ui.components.CaptureBackdropEffect
 import com.dsh.notes.ui.components.UpdateDialog
+import com.dsh.notes.ui.components.androidFrostedGlass
 import com.dsh.notes.ui.components.captureBackdrop
 import com.dsh.notes.ui.components.qyinGlassSurface
 import com.dsh.notes.ui.components.rememberBackdropState
@@ -185,11 +186,14 @@ fun NoteCraftApp(
         }
 
         /*
-         * 底栏和拖动球用青音液态玻璃的 GlassLens（MIT）来画：
-         * 先让页面内容录进 GraphicsLayer，再截成位图作为镜片的「背后场景」。
-         * 着色器会真的沿边缘弯折取样（Android 13+ 走 AGSL，旧系统走网格形变）。
+         * 两种玻璃，各用各的渲染方式：
+         *  · 类型 1 安卓毛玻璃：直接对内容图层做 GPU BlurEffect + 厚纱，不截图；
+         *  · 类型 2 苹果液态玻璃：青音 GlassLens（MIT），内容录进 GraphicsLayer
+         *    后截成位图作为镜片的「背后场景」，AGSL 做边缘折射与高光。
+         * 液态玻璃才需要维护快照；毛玻璃用实时图层，不需要 CaptureBackdropEffect。
          */
         val backdrop = rememberBackdropState()
+        val liquidGlass = settings.glassStyle == GLASS_LIQUID
 
         // 拖动选择：按住底栏时出现一颗玻璃球跟着手指走，松手切到它罩住的 tab。
         // 这两个状态在截屏调度之前声明，拖动期间要暂停刷新快照。
@@ -197,6 +201,8 @@ fun NoteCraftApp(
         var lensX by remember { mutableFloatStateOf(0f) }
         val draggingLens = lensIndex >= 0
 
+        // 两种玻璃的拖动球都用 GlassLens 取样快照：毛玻璃球用较浅的畸变，
+        // 液态玻璃球用强折射 + 色散，所以两种模式下都需要维护内容快照。
         if (settings.experimentalGlass) {
             CaptureBackdropEffect(
                 state = backdrop,
@@ -208,13 +214,13 @@ fun NoteCraftApp(
         val barLens = rememberQyinGlassLens()
         val ballLens = rememberQyinGlassLens()
         val qyinStyle = rememberQyinGlassStyle(
-            liquid = settings.glassStyle == GLASS_LIQUID,
+            liquid = liquidGlass,
             dark = darkTheme,
             accent = MaterialTheme.colorScheme.primary.toArgb(),
             foreground = MaterialTheme.colorScheme.onSurface.toArgb()
         )
         val ballStyle = rememberQyinGlassStyle(
-            liquid = true,
+            liquid = liquidGlass,
             dark = darkTheme,
             accent = MaterialTheme.colorScheme.primary.toArgb(),
             foreground = MaterialTheme.colorScheme.onSurface.toArgb(),
@@ -225,12 +231,23 @@ fun NoteCraftApp(
             val density = LocalDensity.current
             // 特殊效果关闭时球仍然出现（它是横滑指示器），用这层对比色当实心圆
             val glassEdge = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+            // 类型 1（安卓毛玻璃）的配色：厚纱 + 高光边
+            val frostTint = MaterialTheme.colorScheme.surfaceVariant.copy(
+                alpha = if (darkTheme) 0.58f else 0.55f
+            )
+            val frostFallback = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)
+            val frostEdge = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.16f)
 
             // 底栏在快照里的位置和尺寸（像素）
             var barLeftPx by remember { mutableFloatStateOf(0f) }
             var barTopPx by remember { mutableFloatStateOf(0f) }
             var barSize by remember { mutableStateOf(Size.Zero) }
             val barShape = remember { RoundedCornerShape(50) }
+            val barRadiusPx = if (barSize.height > 0f) {
+                barSize.height / 2f
+            } else {
+                with(density) { 38.dp.toPx() }
+            }
             val barBackdrop = rememberQyinBackdrop(backdrop, barLeftPx, barTopPx)
 
             // 拖动时那颗玻璃球：参数更「水」，边缘折射更强，罩住谁就切谁
@@ -240,16 +257,8 @@ fun NoteCraftApp(
             } else {
                 0f
             }
-            // 球要有「水珠」的手感：位置用弹簧追过去，出现/消失用缩放，
-            // 直接硬切就是你说的「很僵硬」
-            val animatedLensX by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = lensCenterPx,
-                animationSpec = androidx.compose.animation.core.spring(
-                    dampingRatio = 0.82f,
-                    stiffness = 520f
-                ),
-                label = "lensX"
-            )
+            // 球要有「水珠」的手感：出现 / 消失用缩放（位置动画在球显示时才创建，
+            // 这样每次按下都从手指的位置直接出现，不会从上一次的位置滑过来）
             val lensScale by androidx.compose.animation.core.animateFloatAsState(
                 targetValue = if (lensIndex >= 0) 1f else 0f,
                 animationSpec = androidx.compose.animation.core.spring(
@@ -417,6 +426,15 @@ fun NoteCraftApp(
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     var active = false
                                     val startX = down.position.x
+                                    // 手指一按下，球就从按下处出现；此时还没越过拖动阈值，
+                                    // 不消费事件，轻点仍由底下的 NavigationBarItem 处理
+                                    if (size.width > 0) {
+                                        val downX = startX.coerceIn(0f, size.width.toFloat())
+                                        lensX = downX
+                                        lensIndex = ((downX / size.width) * Destination.entries.size)
+                                            .toInt()
+                                            .coerceIn(0, Destination.entries.size - 1)
+                                    }
                                     while (true) {
                                         val event = awaitPointerEvent()
                                         val change = event.changes
@@ -450,15 +468,27 @@ fun NoteCraftApp(
                                 )
                             }
                             .then(
-                                if (settings.experimentalGlass) {
-                                    Modifier.qyinGlassSurface(
+                                when {
+                                    !settings.experimentalGlass ->
+                                        Modifier.background(MaterialTheme.colorScheme.surface)
+
+                                    liquidGlass -> Modifier.qyinGlassSurface(
                                         lens = barLens,
                                         style = qyinStyle,
                                         kind = GlassLens.BASE,
                                         backdrop = barBackdrop
                                     )
-                                } else {
-                                    Modifier.background(MaterialTheme.colorScheme.surface)
+
+                                    else -> Modifier.androidFrostedGlass(
+                                        state = backdrop,
+                                        originX = barLeftPx,
+                                        originY = barTopPx,
+                                        blurPx = with(density) { 26.dp.toPx() },
+                                        tint = frostTint,
+                                        fallback = frostFallback,
+                                        edge = frostEdge,
+                                        cornerRadiusPx = barRadiusPx
+                                    )
                                 }
                             )
                     ) {
@@ -505,10 +535,22 @@ fun NoteCraftApp(
                      */
                     if (lensIndex >= 0 && barSize.width > 0f) {
                         val radiusDp = with(density) { lensRadiusPx.toDp() }
+                        // 位置弹簧只在球显示期间存在：每次按下时新建，
+                        // 初始值就是按下位置的 lensX，不会从屏幕左边滑过来
+                        val animatedLensX by androidx.compose.animation.core.animateFloatAsState(
+                            targetValue = lensCenterPx,
+                            animationSpec = androidx.compose.animation.core.spring(
+                                dampingRatio = 0.82f,
+                                stiffness = 520f
+                            ),
+                            label = "lensX"
+                        )
+                        val ballOriginX = barLeftPx + animatedLensX - lensRadiusPx
+                        val ballOriginY = barTopPx + barSize.height / 2f - lensRadiusPx
                         val ballBackdrop = rememberQyinBackdrop(
                             state = backdrop,
-                            originX = barLeftPx + animatedLensX - lensRadiusPx,
-                            originY = barTopPx + barSize.height / 2f - lensRadiusPx
+                            originX = ballOriginX,
+                            originY = ballOriginY
                         )
                         Box(
                             modifier = Modifier
@@ -523,23 +565,29 @@ fun NoteCraftApp(
                                 }
                                 .clip(CircleShape)
                                 .then(
-                                    if (settings.experimentalGlass) {
-                                        Modifier.qyinGlassSurface(
-                                            lens = ballLens,
-                                            style = ballStyle,
-                                            kind = GlassLens.THUMB,
-                                            backdrop = ballBackdrop,
-                                            power = lensScale
-                                        )
-                                    } else {
-                                        // 没开特殊效果也要看得见：一层很淡的对比色 + 细边。
-                                        // 不是实心块，但也绝不是看不见
+                                    if (!settings.experimentalGlass) {
+                                        // 特殊效果关掉时球照样出现（它是横滑指示器），
+                                        // 退化成一块很淡的圆 + 细边
                                         Modifier
                                             .background(
                                                 MaterialTheme.colorScheme.onSurface
                                                     .copy(alpha = 0.13f)
                                             )
                                             .border(1.5.dp, glassEdge, CircleShape)
+                                    } else {
+                                        // 毛玻璃球：PILL 分支（浅畸变、无棱镜色散、强雾化）；
+                                        // 液态玻璃球：THUMB 分支（强折射 + 棱镜散射）
+                                        Modifier.qyinGlassSurface(
+                                            lens = ballLens,
+                                            style = ballStyle,
+                                            kind = if (liquidGlass) {
+                                                GlassLens.THUMB
+                                            } else {
+                                                GlassLens.PILL
+                                            },
+                                            backdrop = ballBackdrop,
+                                            power = lensScale
+                                        )
                                     }
                                 )
                         )

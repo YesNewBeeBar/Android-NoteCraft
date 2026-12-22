@@ -48,13 +48,38 @@ class NotesViewModel(private val container: AppContainer) : ViewModel() {
     /** 处理队列状态：列表里给排队中的笔记打个标 */
     val queueState: StateFlow<ProcessingQueue.QueueState> = container.queue.state
 
-    /** 笔记页显示方式：列表 / 图标 / 文件夹 */
-    val viewMode: StateFlow<NotesViewMode> = container.settings.flow
-        .map { it.notesViewMode }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), NotesViewMode.LIST)
+    /**
+     * 笔记页当前显示方式：进入页面默认文件夹式；点进某个文件夹切列表式；
+     * 在文件夹内可用顶部按钮在列表 / 大图标之间切换。
+     * 这是页面内的导航状态，不写回设置，避免下次启动又停在上次的列表里。
+     */
+    private val _viewMode = MutableStateFlow(NotesViewMode.FOLDERS)
+
+    val viewMode: StateFlow<NotesViewMode> = _viewMode.asStateFlow()
 
     fun setViewMode(mode: NotesViewMode) {
-        viewModelScope.launch { container.settings.setNotesViewMode(mode) }
+        _viewMode.value = mode
+    }
+
+    /** 点进某个文件夹：筛出该文件夹的笔记并切到列表式 */
+    fun enterFolder(filter: FolderFilter) {
+        _folderFilter.value = filter
+        _viewMode.value = NotesViewMode.LIST
+    }
+
+    /** 左上角返回 / 系统返回：回到文件夹总览 */
+    fun backToFolders() {
+        _folderFilter.value = FolderFilter.All
+        _viewMode.value = NotesViewMode.FOLDERS
+    }
+
+    /** 文件夹内切换列表式 / 大图标式 */
+    fun toggleContentLayout() {
+        _viewMode.value = if (_viewMode.value == NotesViewMode.GRID) {
+            NotesViewMode.LIST
+        } else {
+            NotesViewMode.GRID
+        }
     }
 
     private val _keyword = MutableStateFlow("")
