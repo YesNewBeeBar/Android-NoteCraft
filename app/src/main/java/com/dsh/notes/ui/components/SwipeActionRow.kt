@@ -1,5 +1,6 @@
 package com.dsh.notes.ui.components
 
+import com.dsh.notes.ui.theme.AppInnerShape
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -139,7 +140,7 @@ private fun ActionCell(action: SwipeAction, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(AppInnerShape),
             color = action.container
         ) {
             Column(

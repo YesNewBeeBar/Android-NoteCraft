@@ -1,5 +1,6 @@
 package com.dsh.notes.ui.markdown
 
+import com.dsh.notes.ui.theme.AppCodeShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -400,7 +401,7 @@ private fun CodeBlock(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(AppCodeShape)
             .background(colors.surfaceVariant.copy(alpha = 0.45f))
     ) {
         Row(
@@ -472,8 +473,8 @@ private fun TableBlock(block: MarkdownParser.Block.Table) {
     ) {
         Column(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, colors.outlineVariant, RoundedCornerShape(8.dp))
+                .clip(AppCodeShape)
+                .border(1.dp, colors.outlineVariant, AppCodeShape)
         ) {
             TableCells(block.header, columnCount, header = true)
             block.rows.forEachIndexed { index, row ->

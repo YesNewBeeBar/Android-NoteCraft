@@ -113,6 +113,7 @@ fun NoteCraftTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = NoteCraftTypography,
+        shapes = AppShapes,
         content = content
     )
 }

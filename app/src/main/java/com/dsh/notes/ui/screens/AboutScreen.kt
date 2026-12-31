@@ -1,5 +1,7 @@
 package com.dsh.notes.ui.screens
 
+import com.dsh.notes.ui.theme.AppPillShape
+import com.dsh.notes.ui.theme.AppCardShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -95,7 +97,7 @@ fun AboutScreen(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = AppCardShape,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                 )
@@ -117,7 +119,7 @@ fun AboutScreen(
                         trailing = {
                             if (updateAvailable) {
                                 Surface(
-                                    shape = RoundedCornerShape(50),
+                                    shape = AppPillShape,
                                     color = MaterialTheme.colorScheme.primaryContainer
                                 ) {
                                     Text(
@@ -177,7 +179,7 @@ fun AboutScreen(
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = AppCardShape,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
                 )

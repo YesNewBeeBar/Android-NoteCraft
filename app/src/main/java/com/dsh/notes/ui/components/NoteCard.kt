@@ -1,5 +1,7 @@
 package com.dsh.notes.ui.components
 
+import com.dsh.notes.ui.theme.AppPillShape
+import com.dsh.notes.ui.theme.AppInnerShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +50,7 @@ fun NoteCard(
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        shape = RoundedCornerShape(14.dp),
+        shape = AppInnerShape,
         colors = CardDefaults.cardColors(
             containerColor = if (selected) {
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
@@ -79,7 +81,7 @@ fun NoteCard(
                     Spacer(Modifier.size(8.dp))
                     // 状态还是「待处理」，但用户需要知道它已经在队伍里了
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
+                        shape = AppPillShape,
                         color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(

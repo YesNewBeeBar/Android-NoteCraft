@@ -1,5 +1,6 @@
 package com.dsh.notes.ui.screens
 
+import com.dsh.notes.ui.theme.AppInnerShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -364,7 +365,7 @@ private fun FishEmptyState(
         Box(
             modifier = Modifier
                 .size(76.dp)
-                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp)),
+                .background(MaterialTheme.colorScheme.primary, AppInnerShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -421,7 +422,7 @@ private fun MessageBubble(
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Surface(
                 color = MaterialTheme.colorScheme.primaryContainer,
-                shape = RoundedCornerShape(14.dp),
+                shape = AppInnerShape,
                 modifier = Modifier.fillMaxWidth(0.88f)
             ) {
                 Text(
@@ -441,7 +442,7 @@ private fun MessageBubble(
                 modifier = Modifier.padding(bottom = 4.dp)
             )
             Card(
-                shape = RoundedCornerShape(14.dp),
+                shape = AppInnerShape,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
                 )
@@ -468,7 +469,7 @@ private fun StreamingBubble(text: String, name: String) {
             modifier = Modifier.padding(bottom = 4.dp)
         )
         Card(
-            shape = RoundedCornerShape(14.dp),
+            shape = AppInnerShape,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
             )
@@ -546,7 +547,7 @@ private fun InputBar(
                     modifier = Modifier.weight(1f),
                     placeholder = { Text("问点什么") },
                     maxLines = 5,
-                    shape = RoundedCornerShape(20.dp)
+                    shape = AppInnerShape
                 )
                 Spacer(Modifier.width(8.dp))
                 FilledIconButton(
@@ -623,7 +624,7 @@ private fun ReferencePicker(
             },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
         )
 
         val folderId = openedFolder
@@ -680,7 +681,7 @@ private fun ReferencePicker(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(

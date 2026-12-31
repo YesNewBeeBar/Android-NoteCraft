@@ -1,5 +1,6 @@
 package com.dsh.notes.ui.screens
 
+import com.dsh.notes.ui.theme.AppInnerShape
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -592,7 +593,7 @@ private fun LiveCaptionPanel(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = AppInnerShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
         )
@@ -843,7 +844,7 @@ private const val TAIL_SLACK_PX = 24
 private fun Tips(liveCaption: Boolean, engine: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = AppInnerShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f)
         )

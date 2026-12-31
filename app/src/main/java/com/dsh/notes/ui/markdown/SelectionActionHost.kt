@@ -1,5 +1,6 @@
 package com.dsh.notes.ui.markdown
 
+import com.dsh.notes.ui.theme.AppInnerShape
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -98,7 +99,7 @@ fun SelectionActionHost(
             onDismissRequest = { menu = null }
         ) {
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = AppInnerShape,
                 color = MaterialTheme.colorScheme.surfaceVariant,
                 tonalElevation = 6.dp
             ) {

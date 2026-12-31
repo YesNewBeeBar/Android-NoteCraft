@@ -1,5 +1,7 @@
 package com.dsh.notes.ui.screens
 
+import com.dsh.notes.ui.theme.AppPillShape
+import com.dsh.notes.ui.theme.AppInnerShape
 import android.media.MediaPlayer
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -774,7 +776,7 @@ private fun SpeechBar(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = AppInnerShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         )
@@ -958,7 +960,7 @@ private fun AudioSection(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = AppInnerShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         )
@@ -1010,7 +1012,7 @@ private fun TagRow(tags: List<String>) {
     ) {
         tags.forEach { tag ->
             Surface(
-                shape = RoundedCornerShape(8.dp),
+                shape = AppPillShape,
                 color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
             ) {
                 Text(

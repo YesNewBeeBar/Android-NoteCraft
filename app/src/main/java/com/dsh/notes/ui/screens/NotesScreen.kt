@@ -1,9 +1,17 @@
 package com.dsh.notes.ui.screens
 
+import com.dsh.notes.ui.theme.AppInnerShape
+import com.dsh.notes.ui.theme.AppPillShape
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,7 +31,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.material.icons.Icons
@@ -72,9 +82,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -140,6 +153,12 @@ fun NotesScreen(
         is FolderFilter.All -> "我的笔记"
     }
 
+    // 大肥鱼 / 导入音频入口：往下翻时收起，往上翻时展开
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    val folderGridState = rememberLazyGridState()
+    var fabExpanded by rememberSaveable { mutableStateOf(true) }
+
     // ---- 多选 ----
     var selectionMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -164,6 +183,35 @@ fun NotesScreen(
 
     // 文件夹里面按系统返回键 = 回到文件夹总览（和左上角返回键一致）
     BackHandler(enabled = !selectionMode && insideFolder) { viewModel.backToFolders() }
+
+    // 滚动方向决定底部入口显隐：内容向下滚动（手指上推）收起，向上滚动（手指下拉）展开
+    LaunchedEffect(viewMode) {
+        fabExpanded = true
+        val positions = when (viewMode) {
+            NotesViewMode.LIST -> snapshotFlow {
+                listState.firstVisibleItemIndex * 100_000 + listState.firstVisibleItemScrollOffset
+            }
+            NotesViewMode.GRID -> snapshotFlow {
+                gridState.firstVisibleItemIndex * 100_000 + gridState.firstVisibleItemScrollOffset
+            }
+            NotesViewMode.FOLDERS -> snapshotFlow {
+                folderGridState.firstVisibleItemIndex * 100_000 +
+                    folderGridState.firstVisibleItemScrollOffset
+            }
+        }
+        var previous = -1
+        positions.collect { position ->
+            if (previous >= 0) {
+                val delta = position - previous
+                if (delta > 24) {
+                    fabExpanded = false
+                } else if (delta < -24) {
+                    fabExpanded = true
+                }
+            }
+            previous = position
+        }
+    }
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(message) {
@@ -322,30 +370,43 @@ fun NotesScreen(
         },
         floatingActionButton = {
             if (!selectionMode) {
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    // 大肥鱼球和「导入音频」一起上移，两者间距不变
+                AnimatedVisibility(
+                    visible = fabExpanded,
+                    enter = fadeIn(tween(180)) + scaleIn(
+                        animationSpec = tween(220),
+                        initialScale = 0.85f,
+                        transformOrigin = TransformOrigin(1f, 1f)
+                    ),
+                    exit = fadeOut(tween(140)) + scaleOut(
+                        animationSpec = tween(180),
+                        targetScale = 0.85f,
+                        transformOrigin = TransformOrigin(1f, 1f)
+                    ),
                     modifier = Modifier.padding(bottom = bottomInset)
                 ) {
-                    // 大肥鱼入口：导入音频上方的一个小圆球
-                    SmallFloatingActionButton(
-                        onClick = onOpenFish,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    Column(
+                        horizontalAlignment = Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_fish_robot),
-                            contentDescription = "大肥鱼",
-                            tint = androidx.compose.ui.graphics.Color.Unspecified,
-                            modifier = Modifier.size(26.dp)
+                        // 大肥鱼入口：导入音频上方的一个小圆球
+                        SmallFloatingActionButton(
+                            onClick = onOpenFish,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_fish_robot),
+                                contentDescription = "大肥鱼",
+                                tint = androidx.compose.ui.graphics.Color.Unspecified,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
+                        ExtendedFloatingActionButton(
+                            onClick = { pickAudio.launch(arrayOf("audio/*")) },
+                            icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                            text = { Text("导入音频") }
                         )
                     }
-                    ExtendedFloatingActionButton(
-                        onClick = { pickAudio.launch(arrayOf("audio/*")) },
-                        icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
-                        text = { Text("导入音频") }
-                    )
                 }
             }
         }
@@ -358,6 +419,7 @@ fun NotesScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 placeholder = { Text("搜索标题或内容") },
+                shape = AppPillShape,
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
                     if (keyword.isNotEmpty()) {
@@ -415,6 +477,7 @@ fun NotesScreen(
                     EmptyNotes(hasKeyword = keyword.isNotBlank())
                 } else {
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -476,6 +539,7 @@ fun NotesScreen(
                     EmptyNotes(hasKeyword = keyword.isNotBlank())
                 } else {
                     LazyVerticalGrid(
+                        state = gridState,
                         columns = GridCells.Adaptive(minSize = 104.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
@@ -517,6 +581,7 @@ fun NotesScreen(
                 NotesViewMode.FOLDERS -> {
                     val unfiledCount = unfilteredNotes.count { it.folderId == null }
                     LazyVerticalGrid(
+                        state = folderGridState,
                         columns = GridCells.Adaptive(minSize = 150.dp),
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(16.dp),
@@ -824,7 +889,7 @@ private fun FolderChip(
             onClick = onClick,
             onLongClick = { onLongClick?.invoke() }
         ),
-        shape = RoundedCornerShape(8.dp),
+        shape = AppPillShape,
         color = if (selected) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
@@ -881,7 +946,7 @@ private fun NoteTile(
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-            shape = RoundedCornerShape(16.dp),
+            shape = AppInnerShape,
             colors = CardDefaults.cardColors(
                 containerColor = if (selected) {
                     MaterialTheme.colorScheme.primaryContainer
@@ -940,7 +1005,7 @@ private fun FolderTile(
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(onClick = onClick, onLongClick = { onLongClick?.invoke() }),
-        shape = RoundedCornerShape(16.dp),
+        shape = AppInnerShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
         )

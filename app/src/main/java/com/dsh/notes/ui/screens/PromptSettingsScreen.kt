@@ -1,5 +1,7 @@
 package com.dsh.notes.ui.screens
 
+import com.dsh.notes.ui.theme.AppInnerShape
+import com.dsh.notes.ui.theme.AppCardShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,7 +221,7 @@ fun PromptSettingsScreen(
                     ) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = AppInnerShape,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
                             )
@@ -350,7 +352,7 @@ private fun TemplateDetail(templateId: String, viewModel: SettingsViewModel) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 10.dp),
-        shape = RoundedCornerShape(10.dp),
+        shape = AppInnerShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         )
@@ -389,7 +391,7 @@ private fun SectionCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 8.dp),
-        shape = RoundedCornerShape(24.dp),
+        shape = AppCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
         )

@@ -1,5 +1,6 @@
 package com.dsh.notes.ui.components
 
+import com.dsh.notes.ui.theme.AppPillShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -26,7 +27,7 @@ fun StatusChip(
     val (background, foreground) = statusColors(status)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(AppPillShape)
             .background(background)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
